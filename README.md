@@ -44,6 +44,12 @@ The latch comes from [FMini-1 Plus](https://github.com/Marcos-A/fmini-1) by [Mar
 
 Hold **OCT-** or **OCT+** for half a second: the TRANSPOSE screen opens. Tap OCT- or OCT+ (or turn ALGORITHM) for a semitone at a time, up to 12 either way, and press **HOME**. It moves the whole instrument, the wind controller included, and is remembered. Set it before you play: a change stops the notes and drones that are sounding. It is the same setting as TRANSPOSE in the GLO list.
 
+> [!NOTE]
+> **Transpose is remembered when you switch the FM-1 off.** It does not go back to C by itself.
+> - **To keep a setting:** press HOME to close the TRANSPOSE screen, stop all notes and drones, and wait a few seconds before switching off.
+> - **To go back to normal pitch:** hold OCT- or OCT+, tap them until the screen shows **0** and "C SOUNDS C", then press HOME.
+> - **Out of tune with other players?** Check this first. In DRONE.5 the main screen doesn't show that transpose is on. The next version, DRONE.6 (not released yet), shows an orange box such as **TR -2** in the top left corner whenever it isn't 0.
+
 ## Breath control (this fork)
 
 <img src="assets/readme/screen-breath.png" alt="BREATH CURVE in PRESET SETTINGS" width="30%">
