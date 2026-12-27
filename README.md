@@ -57,6 +57,8 @@ Supports the new FM-1 versions (with the UC25HQ80 flash chip).
 
 FMini-1 was made by Guilherme Ruppert. It is inspired and partially based on the [Felucca](https://github.com/hugelton/Felucca) project by Leo Kuroshita (Hügelton Instruments).
 
+**Breath control (this fork)** is based on the behaviour of [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth) by [jcroft](https://github.com/jcroft), which was the reference for how CC2 breath plays the FM-1. Many thanks to jcroft for sharing that work.
+
 **AI disclaimer:** this project was developed with the assistance of [Claude](https://claude.ai), an AI model by Anthropic.
 
 <p align="center"><sub>Based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita · <a href="LICENSE">GPL-3.0-only</a></sub></p>
