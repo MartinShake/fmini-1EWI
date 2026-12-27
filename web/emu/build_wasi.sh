@@ -21,7 +21,7 @@ else
     PAGE=web/emu
 fi
 mkdir -p "$OUT"
-"$WASI_SDK/bin/clang" --sysroot="$WASI_SDK/share/wasi-sysroot" --target=wasm32-wasi -mexec-model=reactor \
+"$WASI_SDK/bin/clang" --sysroot="$WASI_SDK/share/wasi-sysroot" --target=wasm32-wasip1 -mexec-model=reactor \
     ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w "-DFELUCCA_VERSION=\"$VERSION\"" $BOARD \
     -Ibuild/gen -Ifirmware/src -Iweb/emu/wasi_shim \
     -Wl,--export-dynamic -Wl,-z,stack-size=1048576 -Wl,--initial-memory=33554432 \

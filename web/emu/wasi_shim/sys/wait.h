@@ -3,6 +3,10 @@
  * browser build) get stubs, so the build does not need Emscripten. */
 #ifndef WEB_WASI_WAIT_H
 #define WEB_WASI_WAIT_H
+/* (named apart: newer wasi-libc declares some of these) */
+#define fork emu_fork
+#define pipe emu_pipe
+#define waitpid emu_waitpid
 static inline int fork(void) { return -1; }
 static inline int pipe(int fd[2]) { (void)fd; return -1; }
 static inline int waitpid(int pid, int *st, int opt) { (void)pid; (void)st; (void)opt; return -1; }

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://ruppert.github.io/fmini-1/emu/">🎹 Try FMini-1 in your browser</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a>
+  <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://martinshake.github.io/fmini-1EWI/">🎹 Try fmini-1EWI in your browser, with breath control</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a>
 </p>
 
 > [!NOTE]
@@ -29,6 +29,8 @@
 - It sleeps until the first CC2 above 0, so nothing changes without a breath controller. CC121 or a restart puts it back to sleep.
 - It plays the notes that arrive by MIDI, and the arpeggiator playing them. The FM-1's own keys and the sequencer sound at full breath.
 - CC2 can no longer be assigned on the MIDI CC page.
+
+**Try it first, without touching your FM-1:** [play fmini-1EWI in your browser](https://martinshake.github.io/fmini-1EWI/). Connect a wind controller that sends breath as CC2, open the page in Chrome or Edge, and allow MIDI when asked. The keys on the page itself always play at full breath.
 
 **Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1EWI/releases). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The splash screen then says `v2.6.8 CC2.2`. It has had little testing so far and comes with no warranty: use it at your own risk. There is no SMK-37 build.
 
