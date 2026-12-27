@@ -54,7 +54,9 @@ The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`t
 
 ## 2. Installation
 
-Official site: <https://ruppert.github.io/fmini-1/> (with Web Installer)
+**This is the version with Breath Control.** Download it here: [fmini-1EWI firmware for the FM-1](https://github.com/MartinShake/fmini-1EWI/releases/tag/v2.6.8-cc2.2) (the file `fmini-1-fm1-2.6.8-cc2.2.fwsc`, under Assets).
+
+Back up your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher.
 
 Supports the new FM-1 versions (with the UC25HQ80 flash chip).
 
