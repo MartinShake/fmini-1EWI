@@ -1122,6 +1122,7 @@ static void fa_cfg_defaults(void)                         /* GLOBAL's settings a
 #endif
     fm_bend_mode = 0;
     fm_vel_sens = 0;
+    fm_breath_curve = 0;
     fm_bt = 0;
     fa_clk = 0;
     glo_note_prio = 0;                      /* LAST: the default (2.6.3) */
@@ -1141,6 +1142,9 @@ static void fa_cfg_load(void)
         fm_bend_mode = (uint8_t)(*fa_cfg_byte(4u + FA_NCC) & 3u);
         {   uint32_t vb = *fa_cfg_byte(23u + FA_NCC);   /* VELOCITY SENS. as the last sound had it: 0xD0 | v; else OFF */
             fm_vel_sens = (uint8_t)((vb & 0xFEu) == 0xD0u ? vb & 1u : 0u);
+        }
+        {   uint32_t bc = *fa_cfg_byte(25u + FA_NCC);   /* BREATH CURVE as the last sound had it: 0x40 + 0..20; else 0 */
+            fm_breath_curve = (int8_t)(bc >= 0x40u && bc <= 0x54u ? (int32_t)bc - 0x4A : 0);
         }
         {   uint32_t np = *fa_cfg_byte(20u + FA_NCC);   /* NOTE PRIORITY 0 LAST, 1 LOW, 2 HIGH; erased (0xFF): LAST, the default */
             glo_note_prio = (uint8_t)(np <= 2u ? np : 0u);
@@ -1190,6 +1194,7 @@ static void fa_cfg_save(void)
         *fa_cfg_byte(4u + i) = fa_cc[i];
     *fa_cfg_byte(4u + FA_NCC) = fm_bend_mode;
     *fa_cfg_byte(23u + FA_NCC) = (uint8_t)(0xD0u | (fm_vel_sens & 1u));
+    *fa_cfg_byte(25u + FA_NCC) = (uint8_t)(0x4A + fm_breath_curve);
     *fa_cfg_byte(18u + FA_NCC) = (uint8_t)(fa_tune_hz - 410u);
     *fa_cfg_byte(19u + FA_NCC) = (uint8_t)(glo_transpose + 12);
     *fa_cfg_byte(20u + FA_NCC) = glo_note_prio;
@@ -1555,11 +1560,11 @@ static void fa_support_dialog(void)
     fa_ctext(120, 190, fa_fit("ko-fi.com/ruppert"), "ko-fi.com/ruppert", FA_RGB(255, 255, 255));
 }
 
-static void fa_pset_rows(void)                           /* PRESET SETTINGS: its four options as a list, GLOBAL's style */
+static void fa_pset_rows(void)                           /* PRESET SETTINGS: its six options as a list, GLOBAL's style */
 {
-    static const int32_t Y[5] = {62, 79, 96, 113, 130};
+    static const int32_t Y[6] = {62, 79, 96, 113, 130, 147};
     uint32_t i;
-    for (i = 0; i < 5u; i++) {
+    for (i = 0; i < 6u; i++) {
         const char *lb = "", *un = "";
         char val[16];
         int32_t ratio = 0;
@@ -1567,6 +1572,16 @@ static void fa_pset_rows(void)                           /* PRESET SETTINGS: its
         val[0] = '\0';
         fmg_card_at(7u, i, -1, &lb, val, &un, &ratio, &ic);
         fa_line(Y[i], lb, val, fmg_cur[7] == i);
+    }
+    if (fmg_cur[7] == 5u) {                               /* BREATH CURVE: its picture, breath to the right, sound up */
+        int32_t x, y, last = 0;
+        cv_rect(84, 194, 72, 1, FA_LINE);
+        cv_rect(83, 167, 1, 28, FA_LINE);
+        for (x = 0; x < 72; x++) {
+            y = (BR_FULL - br_curve((71 - x) * BR_FULL / 71, fm_breath_curve)) * 25 / BR_FULL;
+            cv_rect(84 + x, 192 - y, 1, y - last + 2, FA_OR);
+            last = y;
+        }
     }
 }
 
@@ -1917,7 +1932,7 @@ static uint32_t fa_signature(void)
     h = (h ^ fa_base ^ (uint32_t)fa_pp_on() << 8 ^ (uint32_t)fa_cpu_on() << 9) * 16777619u;
     if (fa_gl == 5u)                                      /* the monitor redraws with each message and each scroll step */
         h = (h ^ midi_mon_seq() ^ fa_mon_off << 16) * 16777619u;
-    h = (h ^ fa_gl ^ (uint32_t)fa_gl_row << 3 ^ (uint32_t)fa_cc_i << 6 ^ (uint32_t)fm_midi_src << 12 ^ (uint32_t)fm_bt << 17 ^ (uint32_t)fm_midi_ch << 14 ^ (uint32_t)fm_bend_mode << 19 ^ (uint32_t)fa_fr_yes << 24 ^ (uint32_t)fm_vel_sens << 25) * 16777619u;
+    h = (h ^ fa_gl ^ (uint32_t)fa_gl_row << 3 ^ (uint32_t)fa_cc_i << 6 ^ (uint32_t)fm_midi_src << 12 ^ (uint32_t)fm_bt << 17 ^ (uint32_t)fm_midi_ch << 14 ^ (uint32_t)fm_bend_mode << 19 ^ (uint32_t)fa_fr_yes << 24 ^ (uint32_t)fm_vel_sens << 25 ^ (uint32_t)(fm_breath_curve + 10) << 26) * 16777619u;
     h = (h ^ (uint32_t)fa_tune_hz << 7 ^ (uint32_t)(glo_transpose + 16) << 24 ^ (uint32_t)glo_note_prio << 29) * 16777619u;   /* TUNING, TRANSPOSE: the list redraws as they change */
     for (i = 0; i < FA_NCC; i++)
         h = (h ^ fa_cc[i]) * 16777619u;
@@ -2136,7 +2151,7 @@ static void fa_splash(void)                              /* the picture (assets/
         for (y = band * 120u; y < band * 120u + 120u; y++)
             for (x = 0; x < 240u; x++)
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
-        cv_text_on(232 - text_w(&AF_S, FMINI_VERSION), 220, &AF_S, FMINI_VERSION, FA_CR, 0);
+        cv_text_on(232 - text_w(&AF_S, FMINI_VERSION " CC2.2"), 220, &AF_S, FMINI_VERSION " CC2.2", FA_CR, 0);   /* CC2: the build with breath control (breath.h) */
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }
@@ -2189,12 +2204,13 @@ static void fa_factory_extras(track_t *t, uint32_t n)
     if (n >= FMINI_NSLOT)
         return;
     fb_extra(n, x);                             /* the slot's record (saved or factory) */
-    {   uint8_t bnd, wh, frl, arl, vs;          /* the preset's PITCH BEND range, MOD WHEEL position, RELEASEs, VELOCITY SENS. */
-        uint32_t l = fb_pset(n, &bnd, &wh, &frl, &arl, &vs);
+    {   int8_t bc; uint8_t bnd, wh, frl, arl, vs;          /* the preset's PITCH BEND range, MOD WHEEL position, RELEASEs, VELOCITY SENS. */
+        uint32_t l = fb_pset(n, &bnd, &wh, &frl, &arl, &vs, &bc);
         t->mw = wh;
         if (t == &trk[0]) {
             fm_bend_mode = bnd;
             fm_vel_sens = vs;
+            fm_breath_curve = bc;
         }
         if (l >= 4u) {                          /* the saved releases */
             t->frel = (uint8_t)(0x80u | frl);
@@ -2275,8 +2291,8 @@ static int fa_save_slot(uint32_t k, const char *name)
     n = fr_put(rec, FB_SLOT, n, FR_PATCH, patch, FG_SIZE);
     n = fr_put(rec, FB_SLOT, n, FR_EXTRA, (const uint8_t *)&x, sizeof x);
     n = fr_put(rec, FB_SLOT, n, FR_PARAM, par, sizeof par);
-    {   const uint8_t ps[5] = {(uint8_t)(fm_bend_mode & 3u), (uint8_t)(t->mw & 127u), (uint8_t)FMINI_FREL(t),
-                               (uint8_t)(t->p[P_REL] & 127), (uint8_t)(fm_vel_sens & 1u)};   /* as they are now */
+    {   const uint8_t ps[6] = {(uint8_t)(fm_bend_mode & 3u), (uint8_t)(t->mw & 127u), (uint8_t)FMINI_FREL(t),
+                               (uint8_t)(t->p[P_REL] & 127), (uint8_t)(fm_vel_sens & 1u), (uint8_t)fm_breath_curve};   /* as they are now */
         n = fr_put(rec, FB_SLOT, n, FR_PSET, ps, sizeof ps);
     }
     if (!n)
@@ -3024,7 +3040,7 @@ static void fa_input(void)
             }
         } else if (fa_gl == 7u) {                         /* PRESET SETTINGS: SELECT moves the option, ALGO changes it */
             if ((s = panel_enc(EN_SELECT)) != 0)
-                fmg_cur[7] = (uint8_t)((fmg_cur[7] + 5u + (s > 0 ? 1u : 4u)) % 5u);
+                fmg_cur[7] = (uint8_t)((fmg_cur[7] + (s > 0 ? 1u : 5u)) % 6u);
             if ((s = panel_enc(EN_ALGO)) != 0)
                 fmg_turn(7u, fmg_cur[7], s, EN_ALGO);
         } else {                                            /* ABOUT: either encoder goes back */

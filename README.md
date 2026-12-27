@@ -14,6 +14,23 @@
   <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://ruppert.github.io/fmini-1/emu/">🎹 Try FMini-1 in your browser</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a>
 </p>
 
+> [!NOTE]
+> **Unofficial fork: FMini-1 2.6.8 with breath control (CC2).** This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
+
+## Breath control (this fork)
+
+<img src="assets/readme/screen-breath.png" alt="BREATH CURVE in PRESET SETTINGS" width="30%">
+
+- **CC2 moves the volume and the filter cutoff together**, on top of the patch. Full breath is the patch as it is stored; no breath is silent, with the cutoff 4 octaves lower.
+- **BREATH CURVE, saved with each patch.** On the FILT page press EDIT (PRESET SETTINGS), move to the last line with SELECT and turn ALGORITHM: 0 is in proportion, up to +10 opens with less breath, down to -10 needs a harder blow. Save the patch to keep it.
+- It sleeps until the first CC2 above 0, so nothing changes without a breath controller. CC121 or a restart puts it back to sleep.
+- It plays the notes that arrive by MIDI, and the arpeggiator playing them. The FM-1's own keys and the sequencer sound at full breath.
+- CC2 can no longer be assigned on the MIDI CC page.
+
+**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1/releases). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The splash screen then says `v2.6.8 CC2.2`. It has had little testing so far and comes with no warranty: use it at your own risk. There is no SMK-37 build.
+
+The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`tests/breath_test.c`](tests/breath_test.c). The behaviour follows [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth); the code is new and was written with [Claude](https://claude.ai).
+
 ## 1. Screenshots
 
 <p align="center">

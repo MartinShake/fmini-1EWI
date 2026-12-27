@@ -292,6 +292,7 @@ static void glide_set(track_t *t, voice_t *v, int glide)
     }
 }
 
+#include "breath.h"                                     /* CC2: volume and cutoff */
 static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -300,6 +301,9 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     int32_t s0 = v->s[0], s1 = v->s[1], s4 = v->s[4], s5 = v->s[5], s6 = v->s[6], s7 = v->s[7];
     uint32_t keep = e->keep;
     v->note = (uint8_t)note;
+#if FELUCCA_FMINI_ONLY
+    br_voice[(uint32_t)(t - trk) % NTRK][v - t->v] = (uint8_t)br_is((uint32_t)(t - trk) % NTRK, note);
+#endif
     v->vel = (uint8_t)vel;
     v->gate = 1;
     v->active = 1;
@@ -360,6 +364,9 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             }
         } else {                                            /* legato: new pitch, same envelope */
             v->note = (uint8_t)note;
+#if FELUCCA_FMINI_ONLY
+            br_voice[(uint32_t)(t - trk) % NTRK][i] = (uint8_t)br_is((uint32_t)(t - trk) % NTRK, note);
+#endif
             v->pitch16 = (int32_t)note * 16;
             v->mvel = t->m_vel;
             v->mrnd = t->m_rnd;
@@ -415,6 +422,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     note = (uint32_t)xn;
     if (t->p[P_MUTE])
         return;
+#if FELUCCA_FMINI_ONLY
+    br_note((uint32_t)(t - trk) % NTRK, note);
+#endif
     if (t->xf_on || t->eng_req != t->engine) {          /* engine switch under way: after the fade */
         for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++)
             ;
@@ -547,8 +557,15 @@ static void engine_block(track_t *t)
         {
             uint32_t n = t->xp_n;
             t->xp_n = 0;
-            for (i = 0; i < n; i++)
+            for (i = 0; i < n; i++) {
+#if FELUCCA_FMINI_ONLY
+                br_src = (uint8_t)br_is((uint32_t)(t - trk) % NTRK, t->xp_note[i]);   /* as it came */
+#endif
                 trk_note_on(t, t->xp_note[i], t->xp_vel[i]);
+            }
+#if FELUCCA_FMINI_ONLY
+            br_src = 0;
+#endif
         }
     }
     eng_mem_claim(t);                                   /* (an engine set directly: power-on, a test) */
@@ -753,6 +770,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if FELUCCA_FMINI_ONLY
     glide_blk[(uint32_t)(t - trk) % NTRK]++;
 #endif
+#if FELUCCA_FMINI_ONLY
+    const int32_t br = br_block(ti % NTRK);             /* breath (CC2): how far below full, 0 = the patch as it is */
+#endif
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
     for (i = 0; i < NVOICE; i++) {
@@ -779,6 +799,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
             if (p[P_LD_AMP])
                 m.amp1 = mulq15(m.amp1, 32767 - mulq15(p[P_LPOL] ? lfo : (lfo + 32768) >> 1, p[P_LD_AMP] * 258));
+#if FELUCCA_FMINI_ONLY
+            if (br && br_voice[ti % NTRK][i])           /* breath: the level */
+                m.amp1 = mulq15(m.amp1, BR_FULL - br);
+#endif
             if (fade)                                   /* linear to 0 over the fade */
                 m.amp1 = m.amp1 * (int32_t)(t->xf - 1u) / (int32_t)XF_BLOCKS;
             m.amp0 = v->env_out;
@@ -804,6 +828,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (v->fine + tune_fine + bend_fine)             /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * (v->fine + tune_fine + bend_fine));
         m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+#if FELUCCA_FMINI_ONLY
+        if (br && br_voice[ti % NTRK][i])               /* breath: the cutoff, down to BR_CUT_OCT octaves below the patch's */
+            m.cutoff -= mulq15(br, BR_CUT_STEPS);
+#endif
         if (v->vel > 110 && e != &ENG_FMINI)            /* accent opens the filter with the env (Felucca's engines; before 1.7.3 FMINI's too: from
                                                          * velocity 111 its cutoff followed the loudness contour, up to 1.7 octaves, and a velocity
                                                          * of 127 or an accented step did the same: on FMINI velocity is loudness only) */

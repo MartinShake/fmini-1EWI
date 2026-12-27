@@ -18,7 +18,7 @@ static void ml_knob(const track_t *t, uint32_t id);              /* (midi_learn.
 static uint8_t fmg_gdirty;                                        /* a global (FK_GLB) changed: fmini_app.c saves it */
 static uint8_t fmg_cur[12];                                        /* the cursor of each page: 0..3 the knobs, 4.. extras */
 
-enum { FK_BYTE, FK_PAR, FK_SW, FK_NAME, FK_GLIDE, FK_BYP, FK_INS, FK_GLB, FK_VOICE, FK_EDIT, FK_BEND, FK_WHEEL, FK_NONE, FK_FREL, FK_VOL, FK_VSENS };   /* FK_VSENS: PRESET SETTINGS' VELOCITY SENS. ON / OFF (fm_vel_sens) */   /* FK_VOL: PRESET SETTINGS' VOLUME, shown 0..127 (= P_LEVEL) */   /* FK_BEND (the preset's PITCH BEND range), FK_WHEEL (its MOD WHEEL position), FK_NONE (a knob with no function) */   /* FK_BYP: a send's on / off (its value kept aside); FK_INS: the INSERT; FK_EDIT (FMini-1): a button that opens an FX pop-up (a = 0..3: REVERB DELAY CHORUS DRIVE) */
+enum { FK_BYTE, FK_PAR, FK_SW, FK_NAME, FK_GLIDE, FK_BYP, FK_INS, FK_GLB, FK_VOICE, FK_EDIT, FK_BEND, FK_WHEEL, FK_NONE, FK_FREL, FK_VOL, FK_VSENS, FK_BCURVE };   /* FK_VSENS: PRESET SETTINGS' VELOCITY SENS. ON / OFF (fm_vel_sens) */   /* FK_VOL: PRESET SETTINGS' VOLUME, shown 0..127 (= P_LEVEL) */   /* FK_BEND (the preset's PITCH BEND range), FK_WHEEL (its MOD WHEEL position), FK_NONE (a knob with no function) */   /* FK_BYP: a send's on / off (its value kept aside); FK_INS: the INSERT; FK_EDIT (FMini-1): a button that opens an FX pop-up (a = 0..3: REVERB DELAY CHORUS DRIVE) */
 typedef struct {
     const char *lb;                                               /* card label (<= 6) */
     uint8_t kind, a, b;                                           /* a: byte index or param id; b: switch bit / names */
@@ -56,9 +56,9 @@ static const struct { const char *name; uint8_t n; fmgf_t f[FMG_NF]; } FMG_PAGE[
                     {"EDIT", FK_EDIT, 2, 0, ICON_CHORUS}, {"EDIT", FK_EDIT, 3, 0, ICON_DRIVE}}},
     /* PRESET SETTINGS (1.25.0): the page after FX, and the EDIT pop-up on FILT: VOLUME (the LEVEL that was A.ENV's),
      * MODE (MONO / POLY, as CTRL's VOICES), PITCH BEND and MOD WHEEL, both kept in the preset; 2.5.5: VELOCITY SENS. */
-    {"PRESET SETTINGS", 5, {{"VOLUME", FK_VOL, P_LEVEL, 0, ICON_LEVEL}, {"MODE", FK_VOICE, P_VOICE, 0, ICON_LEVEL},
+    {"PRESET SETTINGS", 6, {{"VOLUME", FK_VOL, P_LEVEL, 0, ICON_LEVEL}, {"MODE", FK_VOICE, P_VOICE, 0, ICON_LEVEL},
                             {"PITCH BEND", FK_BEND, 0, 0, ICON_SWEEP}, {"MOD WHEEL", FK_WHEEL, 0, 0, ICON_MOD},
-                            {"VELOCITY SENS.", FK_VSENS, 0, 0, ICON_LEVEL}}},
+                            {"VELOCITY SENS.", FK_VSENS, 0, 0, ICON_LEVEL}, {"BREATH CURVE", FK_BCURVE, 0, 0, ICON_LEVEL}}},
     /* the FX pop-ups: four knobs each (K1..K4) */
     {"REVERB", 4, {{"MIX", FK_PAR, P_REV, 0, ICON_REVERB}, {"TYPE", FK_GLB, G_RTYPE, 0, ICON_REVERB},
                    {"DECAY", FK_GLB, G_RSIZE, 0, ICON_REVERB}, {"TONE", FK_GLB, G_RDAMP, 0, ICON_REVERB}}},
@@ -307,6 +307,10 @@ static void fmg_turn(uint32_t pg, uint32_t i, int32_t s, uint32_t role)
     case FK_VSENS:                                    /* VELOCITY SENS.: ON clockwise, OFF the other way; saved with the preset */
         fm_vel_sens = (uint8_t)(s > 0);
         break;
+    case FK_BCURVE:                                   /* BREATH CURVE (breath.h): a step a detent; saved with the preset */
+        fm_breath_curve = (int8_t)clamp((int32_t)fm_breath_curve + s, -10, 10);
+        fmg_gdirty = 1;                               /* (the settings keep the last sound's) */
+        break;
     case FK_WHEEL:                                    /* MOD WHEEL: the track's position (t->mw, as CC1 sets it); saved with the preset */
         t->mw = (uint8_t)clamp((int32_t)t->mw + fmg_acc(role, s, 127), 0, 127);
         break;
@@ -479,6 +483,12 @@ static void fmg_card_at(uint32_t pg, uint32_t i, int32_t vo, const char **label,
         v = vo >= 0 ? vo : (int32_t)fm_vel_sens;
         str_cpy(val, v ? "ON" : "OFF", 12);
         *ratio = v ? 1000 : 0;
+        return;
+    case FK_BCURVE:
+        v = fm_breath_curve;
+        val[0] = v > 0 ? '+' : 0;
+        fmt_int(val + (v > 0), v);
+        *ratio = (v + 10) * 50;
         return;
     case FK_WHEEL:
         v = vo >= 0 ? vo : (int32_t)t->mw;

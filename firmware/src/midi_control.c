@@ -129,7 +129,15 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
     }
     for (i = 0; i < n; i++)
         if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i]))
+        {
+#if FELUCCA_FMINI_ONLY
+            br_src = 1;                       /* a MIDI note: breath plays it (breath.h) */
+#endif
             input_on(t, nn[i], vel);
+#if FELUCCA_FMINI_ONLY
+            br_src = 0;
+#endif
+        }
     if (n > 1u || nn[0] != note) {
         mchord_t *m = &mchord[f];
         m->ch = (uint8_t)ch;
@@ -280,6 +288,10 @@ static uint32_t ml_id(uint32_t code)        /* an entry's code -> P_* id, P_COUN
 }
 static int ml_free_cc(uint32_t cc)          /* (CC1 6 38 64 98..101 120..127: midi_control's own) */
 {
+#if FELUCCA_FMINI_ONLY
+    if (cc == BR_CC)                                     /* breath (breath.h) */
+        return 0;
+#endif
     return cc && cc < 120u && cc != 1u && cc != 6u && cc != 11u && cc != 32u && cc != 38u && cc != 64u &&
            (cc < 96u || cc > 101u);
 }
@@ -310,6 +322,10 @@ static void __attribute__((noinline)) midi_cc_map(track_t *t, uint32_t cc, uint3
     uint32_t i, id = 0xFFFFu, e;
 #if FELUCCA_FMINI_ONLY
     (void)t; (void)i; (void)id; (void)e;
+    if (cc == BR_CC) {                                   /* breath: the audio's own, never a control of the map */
+        br_cc(value);
+        return;
+    }
     fm_cc_rx[cc & 127u] = (uint8_t)value;                /* FMini-1: GLO > MIDI CC's map, applied by the main loop */
     fm_cc_pend[(cc & 127u) >> 5] |= 1u << (cc & 31u);
     return;
@@ -360,6 +376,7 @@ static void midi_control(uint32_t ch, uint32_t cc, uint32_t value)
         c->bend = 0;
 #if FELUCCA_FMINI_ONLY
         fm_wheel = 0;
+        br_reset();
 #endif
         c->wheel = 0;
         c->rpn_msb = c->rpn_lsb = 127;

@@ -24,6 +24,7 @@
 #define FMINI_VERSION "v2.6.8"
 extern volatile uint8_t fm_vel_sens;   /* seq.c: the preset's VELOCITY SENS. (2.5.5): 0 OFF, the sound at 127 whatever the
                                          * velocity (MIDI OUT keeps it); 1 ON, the velocity is the loudness (FMini-1) */
+static volatile int8_t fm_breath_curve;  /* the preset's BREATH CURVE (breath.h): -10 .. +10, 0 in proportion */
 extern volatile uint8_t fm_bend_mode;   /* seq.c: the PITCH BEND range of the preset, 0 +-2, 1 +-12, 2 +2 -12, 3 +2 -24 (FMini-1) */
 /* FMINI: the filter contour's RELEASE index (0..127): the explicit value, or the DECAY when none was set (the older presets) */
 #define FMINI_FREL(t) (((t)->frel & 0x80) ? ((t)->frel & 127) : ((t)->p[P_E4] & 127))

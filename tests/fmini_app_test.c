@@ -913,6 +913,37 @@ int main(int argc, char **argv)
                 if (fm_vel_sens != 1) { printf("VELOCITY SENS. not kept in the preset\n"); return 1; }
                 fa_factory_extras(TSEL, 161);
                 if (fm_vel_sens != 0) { printf("VELOCITY SENS.: a factory preset is OFF\n"); return 1; }
+                /* BREATH CURVE (row 5): -10 .. +10, saved with the preset, kept over a restart; older records and the factory: 0 */
+                fturn(EN_SELECT, 1);
+                if (fmg_cur[7] != 5 || fm_breath_curve != 0) { printf("BREATH CURVE row\n"); return 1; }
+                { uint32_t h0 = fa_signature(); fturn(EN_ALGO, 1); if (fa_signature() == h0) { printf("BREATH CURVE: no redraw\n"); return 1; } }
+                for (k = 0; k < 14; k++) fturn(EN_ALGO, 1);
+                fframes(4); if (fm_breath_curve != 10) { printf("BREATH CURVE top %d\n", fm_breath_curve); return 1; }
+                ui.force = 1; fa_draw(); dump(dir, 91);
+                for (k = 0; k < 30; k++) fturn(EN_ALGO, -1);
+                fframes(4); if (fm_breath_curve != -10) { printf("BREATH CURVE bottom %d\n", fm_breath_curve); return 1; }
+                ui.force = 1; fa_draw(); dump(dir, 92);
+                for (k = 0; k < 3; k++) fturn(EN_ALGO, 1);
+                fframes(4); if (fm_breath_curve != -7) { printf("BREATH CURVE step %d\n", fm_breath_curve); return 1; }
+                if (fa_save_slot(160, "BREATH TEST") != 0) { printf("BREATH CURVE: save\n"); return 1; }
+                fa_factory_extras(TSEL, 161);
+                if (fm_breath_curve != 0) { printf("BREATH CURVE: a factory preset is 0\n"); return 1; }
+                fa_factory_extras(TSEL, 160);
+                if (fm_breath_curve != -7) { printf("BREATH CURVE not kept in the preset\n"); return 1; }
+                fa_cfg_dirty = 1; fa_cfg_save(); fm_breath_curve = 3; fa_cfg_load();
+                if (fm_breath_curve != -7) { printf("BREATH CURVE not kept over a restart\n"); return 1; }
+                { uint8_t b0 = *fa_cfg_byte(25u + FA_NCC); *fa_cfg_byte(25u + FA_NCC) = 0xFF; fa_cfg_load();
+                  if (fm_breath_curve != 0) { printf("BREATH CURVE: settings of before\n"); return 1; }
+                  *fa_cfg_byte(25u + FA_NCC) = b0; }
+                {   /* a preset saved by the version before (5 bytes): everything else kept, curve 0 */
+                    uint8_t rec[FB_SLOT], old[FB_SLOT], *q = old; uint32_t n = fb_read(160, rec), a = 0, m;
+                    while (a < n) { m = 2u + rec[a + 1]; memcpy(q, rec + a, m); if (rec[a] == FR_PSET) { q[1] = 5; q[6] = 1; q += 7; } else q += m; a += m; }
+                    if (fb_write(160, old, (uint32_t)(q - old)) != 0) { printf("BREATH CURVE: old record\n"); return 1; }
+                    fm_breath_curve = 9; fm_vel_sens = 0; fa_factory_extras(TSEL, 160);
+                    if (fm_breath_curve != 0 || fm_vel_sens != 1) { printf("BREATH CURVE: an older preset\n"); return 1; }
+                }
+                fa_factory_extras(TSEL, 161);
+                fturn(EN_SELECT, -1);
                 fturn(EN_SELECT, -1);
             }
             ui.force = 1; fa_draw(); dump(dir, 30);

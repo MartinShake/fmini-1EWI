@@ -273,7 +273,13 @@ static __attribute__((noinline)) void arp_chord(track_t *t, const uint32_t *list
             t->arp_ch[i - 1u] = (uint8_t)nt;
         if (rec_on(t))
             rec_note(t, nt, 100);
+#if FELUCCA_FMINI_ONLY
+        br_src = br_last[trk_index(t)];
+#endif
         trk_note_on(t, nt, 100);
+#if FELUCCA_FMINI_ONLY
+        br_src = 0;
+#endif
     }
 }
 
@@ -428,7 +434,13 @@ static __attribute__((noinline)) void arp_fire(track_t *t, uint32_t period)
         t->arp_note = (uint8_t)list[j];
         if (rec_on(t))
             rec_note(t, t->arp_note, 100);           /* recording: what the arp plays */
+#if FELUCCA_FMINI_ONLY
+        br_src = br_last[trk_index(t)];
+#endif
         trk_note_on(t, t->arp_note, 100);
+#if FELUCCA_FMINI_ONLY
+        br_src = 0;
+#endif
     }
 }
 
@@ -638,6 +650,9 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
     fa_seq_note(t, note);
 #endif
     last_note = (uint8_t)note;
+#if FELUCCA_FMINI_ONLY
+    br_last[trk_index(t)] = br_src;                 /* breath.h: what the ARP follows */
+#endif
     if (cin_left)
         cin_keep(t, note, vel);
     if (rec_on(t) && !t->p[P_AMODE])               /* (ARP on: arp_tick records its notes) */
