@@ -18,7 +18,7 @@
 </p>
 
 > [!NOTE]
-> **fmini-1EWI: an unofficial fork of FMini-1 2.6.8 with breath control (CC2), drones and a quick transpose.** The current version is **DRONE.5**. This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
+> **fmini-1EWI: an unofficial fork of FMini-1 2.6.8 with breath control (CC2), drones and a quick transpose.** The current version is **DRONE.6**. This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
 
 ## Drones (new)
 
@@ -48,7 +48,7 @@ Hold **OCT-** or **OCT+** for half a second: the TRANSPOSE screen opens. Tap OCT
 > **Transpose is remembered when you switch the FM-1 off.** It does not go back to C by itself.
 > - **To keep a setting:** press HOME to close the TRANSPOSE screen, stop all notes and drones, and wait a few seconds before switching off.
 > - **To go back to normal pitch:** hold OCT- or OCT+, tap them until the screen shows **0** and "C SOUNDS C", then press HOME.
-> - **Out of tune with other players?** Check this first. In DRONE.5 the main screen doesn't show that transpose is on. The next version, DRONE.6 (not released yet), shows an orange box such as **TR -2** in the top left corner whenever it isn't 0.
+> - **Out of tune with other players?** Check this first. An orange box such as **TR -2** shows in the top left corner of the screen whenever transpose isn't 0 (from DRONE.6).
 
 ## Breath control (this fork)
 
@@ -62,7 +62,7 @@ Hold **OCT-** or **OCT+** for half a second: the TRANSPOSE screen opens. Tap OCT
 
 **Try it first, without touching your FM-1:** [play fmini-1EWI in your browser](https://martinshake.github.io/fmini-1EWI/). Connect a wind controller that sends breath as CC2, open the page in Chrome or Edge, and allow MIDI when asked. The keys on the page itself always play at full breath.
 
-**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1EWI/releases/latest). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The start-up screen then says `WIND SYNTH EDITION v2.6.8 DRONE.5`. The drones, mixer and transpose have been tested in the browser version, not yet on a real FM-1: reports are welcome in [Issues](https://github.com/MartinShake/fmini-1EWI/issues). It comes with no warranty: use it at your own risk. There is no SMK-37 build.
+**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1EWI/releases/latest). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The start-up screen then says `WIND SYNTH EDITION v2.6.8 DRONE.6`. The drones, mixer and transpose have been tested in the browser version, not yet on a real FM-1: reports are welcome in [Issues](https://github.com/MartinShake/fmini-1EWI/issues). It comes with no warranty: use it at your own risk. There is no SMK-37 build.
 
 The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`tests/breath_test.c`](tests/breath_test.c). The behaviour follows [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth); the code is new and was written with [Claude](https://claude.ai).
 
@@ -84,7 +84,7 @@ The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`t
 
 ## 2. Installation
 
-**This is the version with Breath Control and drones.** Download it here: [fmini-1EWI firmware for the FM-1](https://github.com/MartinShake/fmini-1EWI/releases/latest) (the file `fmini-1-fm1-2.6.8-drone.5.fwsc`, under Assets). The earlier version, with breath control only, is still available: [CC2.2](https://github.com/MartinShake/fmini-1EWI/releases/tag/v2.6.8-cc2.2).
+**This is the version with Breath Control and drones.** Download it here: [fmini-1EWI firmware for the FM-1](https://github.com/MartinShake/fmini-1EWI/releases/latest) (the file `fmini-1-fm1-2.6.8-drone.6.fwsc`, under Assets). The earlier version, with breath control only, is still available: [CC2.2](https://github.com/MartinShake/fmini-1EWI/releases/tag/v2.6.8-cc2.2).
 
 Back up your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher.
 

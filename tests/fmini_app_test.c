@@ -702,6 +702,39 @@ int main(int argc, char **argv)
                     fpress(B_OCTDN); fpress(B_OCTDN);
                     if (glo_transpose != -2 || song.octave != oct || fa_signature() == sg || !panic_req) { printf("transpose: OCT- twice: %d\n", (int)glo_transpose); return 1; }
                     ui.force = 1; fa_draw(); dump(dir, 192);
+                    {   /* the lights: a drone, and a note by MIDI, light the one key that plays them, TRANSPOSE or not */
+                        static const int8_t TR[4] = {0, -2, 3, -12};
+                        const int32_t was = glo_transpose, hold = trk[0].p[P_AHOLD], mode = trk[0].p[P_AMODE];
+                        uint32_t q, n = kb_map(&trk[0], 7), dk, sk;
+                        for (q = 0; q < 4u; q++) {
+                            trk_all_off(&trk[0]); lt_forget(0);
+                            glo_transpose = TR[q]; trk[0].p[P_AMODE] = 0; trk[0].p[P_AHOLD] = 1;
+                            input_on(&trk[0], n, 100); events_block(CTL); input_off(&trk[0], n); events_block(CTL);
+                            dk = fa_drone_keys(); sk = fa_sound_keys();
+                            if (dk != 1u << 7 || sk != 1u << 7) { printf("lights: transpose %d: drone %x, sounding %x\n", TR[q], (unsigned)dk, (unsigned)sk); return 1; }
+                            input_on(&trk[0], n, 100); events_block(CTL); input_off(&trk[0], n); events_block(CTL);
+                            if (fa_drone_keys() | fa_sound_keys()) { printf("lights: the drone ended, its key stays lit\n"); return 1; }
+                            lt_midi = 1; input_on(&trk[0], n, 100); lt_midi = 0; events_block(CTL);
+                            if (fa_sound_keys() != 1u << 7 || fa_drone_keys()) { printf("lights: transpose %d: MIDI note %x\n", TR[q], (unsigned)fa_sound_keys()); return 1; }
+                            lt_midi = 1; input_off(&trk[0], n); lt_midi = 0; events_block(CTL);
+                        }
+                        trk_all_off(&trk[0]); lt_forget(0); events_block(CTL);
+                        {   /* the header's TR box: only while TRANSPOSE is not 0, its text inside it, and it redraws */
+                            const int ar = fa_ar;
+                            uint32_t s0, s1; int32_t v; char tb[8];
+                            fa_ar = 0;
+                            glo_transpose = 0; s0 = fa_signature(); ui.force = 1; fa_draw(); dump(dir, 193);
+                            glo_transpose = -2; s1 = fa_signature(); ui.force = 1; fa_draw(); dump(dir, 194);
+                            if (s0 == s1) { printf("TR box: TRANSPOSE does not redraw the page\n"); return 1; }
+                            glo_transpose = 12; ui.force = 1; fa_draw(); dump(dir, 195);
+                            for (v = -12; v <= 12; v++) {
+                                str_cpy(tb, "TR -", sizeof tb); fmt_int(tb + 4, v < 0 ? -v : v);
+                                if (text_w(&AF_S, tb) > 44) { printf("TR box: %s is too wide\n", tb); return 1; }
+                            }
+                            fa_ar = (uint8_t)ar;
+                        }
+                        glo_transpose = was; trk[0].p[P_AHOLD] = (int16_t)hold; trk[0].p[P_AMODE] = (int16_t)mode;
+                    }
                     fhold(B_OCTUP);                      /* (held inside it: one semitone, nothing else) */
                     if (glo_transpose != -1 || fa_ar != 3u || song.octave != oct) { printf("transpose: OCT+ held inside: %d\n", (int)glo_transpose); return 1; }
                     fturn(EN_ALGO, 4); fturn(EN_K1, 1);

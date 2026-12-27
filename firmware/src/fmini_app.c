@@ -1104,7 +1104,8 @@ static void fa_seq_dialog(void)
     }
 }
 
-/* the keys of the notes that sound (the arpeggio, the sequence, MIDI): lit like the keys held */
+/* the keys of the notes that sound (the arpeggio, the sequence, MIDI): lit like the keys held. A voice has its note as
+ * TRANSPOSE moved it, so the key is moved too: the lit key is the one that plays the note, not its neighbour */
 static uint32_t fa_sound_keys(void)
 {
     const track_t *t = &trk[0];
@@ -1112,7 +1113,7 @@ static uint32_t fa_sound_keys(void)
     for (i = 0; i < NVOICE; i++)
         if (t->v[i].active && t->v[i].gate)
             for (k = 0; k < 27u; k++)
-                if (kb_map(t, k) == t->v[i].note)
+                if (trk_xnote(kb_map(t, k)) == (int32_t)t->v[i].note)
                     m |= 1u << k;
     return m;
 }
@@ -1920,7 +1921,13 @@ static void fa_scene(void)
         cv_rect(232, (int32_t)i + 3, 8, 1, FA_RGB(0x42, 0x20, 0x0D));
     }
     cv_rect(8, 0, 224, 22, FA_RGB(0x0E, 0x0D, 0x0C));        /* the header: the name and the seven tabs */
-    {                                                    /* the logo as on the splash: FM and 1 orange, ini- cream */
+    if (glo_transpose) {                                 /* TRANSPOSE is not 0: "TR -2" in the logo's place, on every page */
+        str_cpy(b, "TR +", sizeof b);
+        b[3] = glo_transpose < 0 ? '-' : '+';
+        fmt_int(b + 4, glo_transpose < 0 ? -glo_transpose : glo_transpose);
+        cv_rect(11, 2, 46, 18, FA_OR);
+        cv_text_on(34 - text_w(&AF_S, b) / 2, 3, &AF_S, b, FA_RGB(0x1A, 0x0F, 0x06), FA_OR);
+    } else {                                             /* the logo as on the splash: FM and 1 orange, ini- cream */
         int32_t lx = 12;
         cv_text_on(lx, 3, &AF_S, "FM", FA_OR, FA_RGB(0x0E, 0x0D, 0x0C));
         lx += text_w(&AF_S, "FM");
@@ -2257,7 +2264,7 @@ static void fa_splash(void)                              /* the picture (assets/
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
         cv_rect(0, 206, 240, 34, 0);                      /* the wind synth version: breath control (breath.h), drones (seq.c) */
         cv_text_on(120 - text_w(&AF_M, "WIND SYNTH EDITION") / 2, 206, &AF_M, "WIND SYNTH EDITION", FA_OR, 0);
-        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " DRONE.5") / 2, 224, &AF_S, FMINI_VERSION " DRONE.5", FA_CR, 0);
+        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " DRONE.6") / 2, 224, &AF_S, FMINI_VERSION " DRONE.6", FA_CR, 0);
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }
