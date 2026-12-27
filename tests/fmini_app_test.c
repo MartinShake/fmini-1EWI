@@ -623,6 +623,109 @@ int main(int argc, char **argv)
         if (!fa_ar) { printf("arp pop-up closed by itself\n"); return 1; }
         fpress(B_HOME);                                  /* HOME closes it; the arpeggio stays on */
         if (fa_ar || trk[0].p[P_AMODE] != 1) { printf("home closes arp (%d)\n", trk[0].p[P_AMODE]); return 1; }
+        {   /* the arpeggiator off: a hold is HOLD (the latch) with a notice, no pop-up; its way shows in it */
+            int16_t m = trk[0].p[P_AMODE];
+            trk[0].p[P_AMODE] = 0;
+            hold_add = 1;
+            fhold(B_ARP);
+            if (!trk[0].p[P_AHOLD] || fa_ar || trk[0].p[P_AMODE] || !fa_msg_on() || strcmp(fa_msg, "DRONE ON")) {
+                printf("latch hold: hold %d pop-up %d mode %d msg '%s'\n", trk[0].p[P_AHOLD], fa_ar, trk[0].p[P_AMODE], fa_msg);
+                return 1;
+            }
+            {   uint32_t sg = fa_signature();
+                fhold(B_ARP);
+                if (trk[0].p[P_AHOLD] || fa_ar || strcmp(fa_msg, "DRONE OFF")) { printf("latch hold off: '%s'\n", fa_msg); return 1; }
+                if (fa_signature() == sg) { printf("the notice DRONE ON -> DRONE OFF does not redraw\n"); return 1; }
+            }
+            fa_ar_turn(4, 1);                            /* the pop-up's HOLD line: OFF -> REPLACE (the way follows) */
+            if (!trk[0].p[P_AHOLD] || hold_add) { printf("HOLD line: REPLACE\n"); return 1; }
+            {   uint32_t sg = fa_signature();
+                fa_ar_turn(4, 1);
+                if (!trk[0].p[P_AHOLD] || !hold_add) { printf("HOLD line: ADD\n"); return 1; }
+                if (fa_signature() == sg) { printf("HOLD line: REPLACE -> ADD does not redraw\n"); return 1; }
+            }
+            {   /* the DRONE MIXER: a tap on ARP while there are drones */
+                uint32_t sg;
+                fa_ar = 0; dr_mix[0] = 100; dr_mix[1] = 70;
+                fpress(B_ARP);
+                if (fa_ar != 2u || trk[0].p[P_AMODE] || !trk[0].p[P_AHOLD]) { printf("drone mixer: tap: pop-up %d mode %d\n", fa_ar, trk[0].p[P_AMODE]); return 1; }
+                ui.force = 1; fa_draw(); dump(dir, 90);
+                sg = fa_signature();
+                fturn(EN_K1, -4); fturn(EN_K1 + 1, 2);
+                if (dr_mix[0] != 80 || dr_mix[1] != 80) { printf("drone mixer: KNOB 1 / 2: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
+                if (fa_signature() == sg) { printf("drone mixer does not redraw\n"); return 1; }
+                fturn(EN_K1 + 1, 30);
+                if (dr_mix[1] != 100) { printf("drone mixer: past 100: %d\n", dr_mix[1]); return 1; }
+                fturn(EN_SELECT, -1); fturn(EN_ALGO, -1);
+                if (dr_mix[0] != 75) { printf("drone mixer: SELECT, ALGORITHM: %d\n", dr_mix[0]); return 1; }
+                fpress(B_ARP); fframes(64);
+                if (fa_ar || trk[0].p[P_AMODE] || !trk[0].p[P_AHOLD]) { printf("drone mixer: ARP closes it\n"); return 1; }
+                dr_mix[0] = 1; dr_mix[1] = 1; fa_cfg_load();
+                if (dr_mix[0] != 75 || dr_mix[1] != 100) { printf("drone mixer: not kept: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
+                *fa_cfg_byte(26u + FA_NCC) = 0; *fa_cfg_byte(27u + FA_NCC) = 0xFF; fa_cfg_load();
+                if (dr_mix[0] != 100 || dr_mix[1] != 70) { printf("drone mixer: an older setting: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
+                fpress(B_ARP); fpress(B_HOME);
+                if (fa_ar || !trk[0].p[P_AHOLD]) { printf("drone mixer: HOME closes it\n"); return 1; }
+#define KEYS_LIT() fa_drone_keys()                       /* (this host has no key matrix: led_put shows nothing) */
+                {   /* the drones' keys are lit: on, off alone, where they are after OCT, all dark with HOLD off */
+                    track_t *t = &trk[0];
+                    int8_t oct = song.octave;
+                    uint32_t a = kb_map(t, 5), b = kb_map(t, 14);
+                    if (KEYS_LIT()) { printf("drone keys: lit before any %x\n", KEYS_LIT()); return 1; }
+                    input_on(t, a, 100); input_off(t, a); input_on(t, b, 100); input_off(t, b);
+                    if (KEYS_LIT() != (1u << 5 | 1u << 14)) { printf("drone keys: two lit: %x\n", KEYS_LIT()); return 1; }
+                    song.octave = (int8_t)(oct + 1);
+                    if (KEYS_LIT() != 1u << 2) { printf("drone keys: an octave up: %x\n", KEYS_LIT()); return 1; }
+                    song.octave = oct;
+                    input_on(t, a, 100); input_off(t, a);
+                    if (KEYS_LIT() != 1u << 14) { printf("drone keys: one ended: %x\n", KEYS_LIT()); return 1; }
+                    fhold(B_ARP); events_block(CTL);
+                    if (KEYS_LIT()) { printf("drone keys: HOLD off: %x\n", KEYS_LIT()); return 1; }
+                    fhold(B_ARP); events_block(CTL);
+                    if (KEYS_LIT()) { printf("drone keys: HOLD on again: %x\n", KEYS_LIT()); return 1; }
+                }
+                {   /* TRANSPOSE: OCT held opens it, the octave as it was; OCT and the knobs a semitone; kept; a tap still the octave */
+                    int32_t oct = song.octave, tr = glo_transpose;
+                    uint32_t sg;
+                    glo_transpose = 0;
+                    fpress(B_OCTUP); fpress(B_OCTUP); fpress(B_OCTDN);
+                    if (song.octave != oct + 1 || fa_ar) { printf("transpose: an OCT tap: octave %d pop-up %d\n", (int)song.octave, fa_ar); return 1; }
+                    fpress(B_OCTDN);
+                    fhold(B_OCTDN);
+                    if (fa_ar != 3u || song.octave != oct || glo_transpose) { printf("transpose: OCT- held: pop-up %d octave %d\n", fa_ar, (int)song.octave); return 1; }
+                    fpress(B_HOME);
+                    fhold(B_OCTUP);
+                    if (fa_ar != 3u || song.octave != oct) { printf("transpose: OCT+ held\n"); return 1; }
+                    ui.force = 1; fa_draw(); dump(dir, 191);
+                    sg = fa_signature();
+                    panic_req = 0;
+                    fpress(B_OCTDN); fpress(B_OCTDN);
+                    if (glo_transpose != -2 || song.octave != oct || fa_signature() == sg || !panic_req) { printf("transpose: OCT- twice: %d\n", (int)glo_transpose); return 1; }
+                    ui.force = 1; fa_draw(); dump(dir, 192);
+                    fhold(B_OCTUP);                      /* (held inside it: one semitone, nothing else) */
+                    if (glo_transpose != -1 || fa_ar != 3u || song.octave != oct) { printf("transpose: OCT+ held inside: %d\n", (int)glo_transpose); return 1; }
+                    fturn(EN_ALGO, 4); fturn(EN_K1, 1);
+                    if (glo_transpose != 4) { printf("transpose: the knobs: %d\n", (int)glo_transpose); return 1; }
+                    fturn(EN_ALGO, 40);
+                    if (glo_transpose != 12) { printf("transpose: past +12: %d\n", (int)glo_transpose); return 1; }
+                    fpress(B_HOME); fframes(64);
+                    if (fa_ar) { printf("transpose: HOME closes it\n"); return 1; }
+                    glo_transpose = 0; fa_cfg_load();
+                    if (glo_transpose != 12) { printf("transpose: not kept: %d\n", (int)glo_transpose); return 1; }
+                    fhold(B_OCTUP); fpress(B_ARP);
+                    if (fa_ar || trk[0].p[P_AMODE]) { printf("transpose: ARP closes it\n"); return 1; }
+                    glo_transpose = tr; song.octave = oct; fa_cfg_dirty = 1; fa_cfg_save(); panic_req = 0;
+                }
+                fa_ar = 1;
+            }
+            fhold(B_ARP);                                /* a long press off keeps the way: on again is ADD */
+            fhold(B_ARP);
+            if (!trk[0].p[P_AHOLD] || !hold_add || strcmp(fa_msg, "DRONE ON")) { printf("HOLD off / on keeps ADD: '%s'\n", fa_msg); return 1; }
+            fhold(B_ARP);
+            hold_add = 0;
+            fframes(2000);                               /* (the notice gone) */
+            trk[0].p[P_AMODE] = m;
+        }
         fpress(B_ARP);                                   /* on, off the pop-up: the tap only opens it */
         if (!fa_ar || trk[0].p[P_AMODE] != 1) { printf("arp tap opens (%d)\n", trk[0].p[P_AMODE]); return 1; }
         fpress(B_ARP);                                   /* on the pop-up: the tap turns it off */

@@ -109,8 +109,11 @@ static void midi_release(uint32_t ch, uint32_t note)
             m->id = 0;
         }
         for (i = 0; i < n; i++)
-            if (!midi_local_held(&trk[id - 1u], nn[i]))
+            if (!midi_local_held(&trk[id - 1u], nn[i]) || latch_on(&trk[id - 1u])) {   /* (a drone's key: another voice) */
+                lt_midi = 1;
                 input_off(&trk[id - 1u], nn[i]);  /* input_off also checks other MIDI owners */
+                lt_midi = 0;
+            }
     }
 }
 
@@ -128,12 +131,14 @@ static void midi_play(track_t *t, uint32_t ch, uint32_t note, uint32_t vel)
         nn[0] = (uint8_t)note;
     }
     for (i = 0; i < n; i++)
-        if (!midi_note_held(t, nn[i]) && !midi_local_held(t, nn[i]))
+        if (!midi_note_held(t, nn[i]) && (!midi_local_held(t, nn[i]) || latch_on(t)))
         {
 #if FELUCCA_FMINI_ONLY
             br_src = 1;                       /* a MIDI note: breath plays it (breath.h) */
 #endif
+            lt_midi = 1;                      /* .. and HOLD does not latch it (seq.c) */
             input_on(t, nn[i], vel);
+            lt_midi = 0;
 #if FELUCCA_FMINI_ONLY
             br_src = 0;
 #endif

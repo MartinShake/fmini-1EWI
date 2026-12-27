@@ -103,6 +103,7 @@ static double level_at(uint32_t cc, double *br)
     return rms(Y, SEC(0.2), SEC(0.5));
 }
 
+#ifndef BREATH_TEST_NO_MAIN                            /* (drone_test.c uses the helpers above) */
 int main(int argc, char **argv)
 {
     uint32_t i, k, same = 1, silent = 1, params = 1, heard = 0;
@@ -250,3 +251,4 @@ int main(int argc, char **argv)
     printf("breath: %s\n", bad ? "FAILED" : "all passed");
     return bad != 0;
 }
+#endif

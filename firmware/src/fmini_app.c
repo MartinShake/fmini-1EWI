@@ -752,16 +752,30 @@ static void fa_restore_dialog(void)
 
 /* ARP: a pop-up like SAVE's. KNOB 1..4 are MODE, RATE, OCT, GATE; SELECT picks a line (the fifth is the tempo) and
  * ALGORITHM changes it; ARP again, HOME or a page button closes it. The arpeggio goes on after closing */
-static uint8_t fa_ar;                                     /* 1: the pop-up is open */
+static uint8_t fa_ar;                                     /* 1: the pop-up is open, 2: the DRONE MIXER in its place, 3: TRANSPOSE */
 static uint8_t fa_ar_row;                                 /* 0 MODE, 1 RATE, 2 OCT, 3 GATE, 4 HOLD, 5 BPM */
 #define FA_AR_N 6u
 static const uint8_t FA_AR_ID[5] = {P_AMODE, P_ARATE, P_AOCT, P_AGATE, P_AHOLD};
 static const char *const FA_AR_LB[FA_AR_N] = {"MODE", "RATE", "OCTAVES", "GATE", "HOLD", "TEMPO"};
 
+static void fa_hold_mode(uint32_t add);
+/* the HOLD line: OFF, REPLACE, ADD. HOLD (P_AHOLD, the track's; a long press on ARP turns it on / off) and its way
+ * (hold_add, seq.c; a setting, kept with GLOBAL's): the way is the arpeggiator's; with it off
+ * HOLD makes every key a drone's switch (seq.c) */
+static const char *const FA_HOLD_N[3] = {"OFF", "REPLACE", "ADD"};
+static uint32_t fa_hold_get(const track_t *t) { return t->p[P_AHOLD] ? 1u + (hold_add & 1u) : 0u; }
 static void fa_ar_turn(uint32_t row, int32_t s)
 {
     track_t *t = TSEL;
-    if (row < 5u) {
+    if (row == 4u) {
+        int32_t v = (int32_t)fa_hold_get(t) + (s > 0 ? 1 : -1);
+        v = v < 0 ? 0 : v > 2 ? 2 : v;
+        if (v)
+            fa_hold_mode((uint32_t)v - 1u);
+        t->p[P_AHOLD] = (int16_t)(v != 0);
+        motion_capture(t, P_AHOLD, t->p[P_AHOLD]);
+        ml_knob(t, P_AHOLD);
+    } else if (row < 5u) {
         const param_desc_t *d = track_desc(t, FA_AR_ID[row]);
         int16_t *vp = &t->p[FA_AR_ID[row]];
         *vp = (int16_t)param_turn(d, *vp, s);
@@ -795,7 +809,9 @@ static void fa_ar_dialog(void)
     for (i = 0; i < FA_AR_N; i++) {
         char val[16];
         const char *un;
-        if (i < 5u)
+        if (i == 4u)
+            str_cpy(val, FA_HOLD_N[fa_hold_get(t)], sizeof val);
+        else if (i < 5u)
             param_format(track_desc(t, FA_AR_ID[i]), t->p[FA_AR_ID[i]], val, &un);
         else
             fmt_int(val, song.g[G_BPM]);
@@ -804,7 +820,67 @@ static void fa_ar_dialog(void)
     fa_ctext(120, 196, &AF_S, FA_SEL "  " FA_ALG "  " FA_K14 "  ARP=CLOSE", FA_MU);
 }
 
-/* the ARP button: a tap turns it on / off (on another screen, while it is on, a tap only opens the pop-up); held HOLD on / off.
+/* DRONE MIXER: a tap on ARP while HOLD makes drones (the arpeggiator off, the button blinks) opens it instead of turning
+ * the arpeggiator on, which would end them. KNOB 1 the lead, KNOB 2 the drone, or SELECT and ALGORITHM; ARP, HOME or a page
+ * button closes it. 5 % a detent; a setting, kept with GLOBAL's (saved as it closes) */
+static uint8_t fa_cfg_dirty;                              /* (the settings, below) */
+static uint8_t fa_dm_row;                                 /* 0 LEAD, 1 DRONE */
+static void fa_dm_turn(uint32_t k, int32_t s)
+{
+    dr_mix[k] = (uint8_t)clamp((int32_t)dr_mix[k] + s * 5, 0, 100);
+    fa_dm_row = (uint8_t)k;
+    fa_cfg_dirty = 1;
+}
+static void fa_dm_dialog(void)
+{
+    static const char *const LB[2] = {"LEAD", "DRONE"};
+    uint32_t i;
+    fa_frame("DRONE MIXER");
+    for (i = 0; i < 2u; i++) {
+        const int32_t y = 68 + (int32_t)i * 60;
+        char val[8];
+        fmt_int(val, dr_mix[i]);
+        str_cpy(val + str_len(val), "%", 2);
+        fa_line(y, LB[i], val, i == fa_dm_row);
+        cv_rect(22, y + 22, 196, 12, FA_LINE);
+        cv_rect(22, y + 22, 196 * (int32_t)dr_mix[i] / 100, 12, i == fa_dm_row ? FA_OR : FA_CR);
+    }
+    fa_ctext(120, 190, &AF_S, "KNOB 1  KNOB 2    ARP=CLOSE", FA_MU);
+}
+
+/* TRANSPOSE: OCT- or OCT+ held 0.5 s opens it from anywhere (the octave goes back to what it was); in it OCT- / OCT+ or any
+ * knob but MASTER and PRESETS go a semitone; HOME, ARP or a page button closes it. GLOBAL's TRANSPOSE, the same setting */
+static void fa_tr_turn(int32_t s)
+{
+    int32_t v = clamp(glo_transpose + s, -12, 12);
+    if (v == glo_transpose)
+        return;
+    glo_transpose = v;
+    panic_req |= 1u;                                      /* the notes held now sound elsewhere: none may hang */
+    fa_cfg_dirty = 1;
+}
+static void fa_tr_dialog(void)
+{
+    static const char *const NN[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
+    const int32_t v = glo_transpose, x = 120 + v * 8;
+    char b[24];
+    fa_frame("TRANSPOSE");
+    b[0] = v > 0 ? '+' : '-';
+    fmt_int(b + (v != 0), v < 0 ? -v : v);
+    fa_ctext(120, 74, &AF_L, b, FA_OR);
+    str_cpy(b, "C SOUNDS ", sizeof b);
+    str_cpy(b + str_len(b), NN[(uint32_t)(v + 12) % 12u], 4);
+    fa_ctext(120, 112, &AF_M, b, FA_CR);
+    cv_rect(22, 146, 196, 4, FA_LINE);                    /* -12 .. 0 .. +12 */
+    cv_rect(119, 140, 2, 16, FA_MU);
+    cv_rect(x - 4, 140, 8, 16, FA_OR);
+    fa_ctext(120, 170, &AF_S, "OCT- / OCT+ : SEMITONE", FA_MU);
+    fa_ctext(120, 190, &AF_S, "HOME=CLOSE", FA_MU);
+}
+
+/* the ARP button: a tap turns it on / off (on another screen, while it is on, a tap only opens the pop-up); held HOLD on / off
+ * (the arpeggiator on: the pop-up opens; off, HOLD latches the notes played: a notice "DRONE ON" / "DRONE OFF" instead, since a
+ * tap in the pop-up would turn the arpeggiator on and end the latch).
  * The pop-up stays open until it is closed: no timeout */
 static uint8_t fa_arp_down, fa_arp_done, fa_ar_last = 1;
 /* SEQ held (as ARP's HOLD): the sequencer's settings pop-up, MODE RATE GATE TEMPO (the TEMPO row: TAP TEMPO). A tap on
@@ -1127,6 +1203,9 @@ static void fa_cfg_defaults(void)                         /* GLOBAL's settings a
     fa_clk = 0;
     glo_note_prio = 0;                      /* LAST: the default (2.6.3) */
     sus_rev = 0;                            /* PEDAL POLARITY: NORMAL */
+    hold_add = 0;                           /* HOLD: REPLACE */
+    dr_mix[0] = DR_LEAD0;                   /* the DRONE MIXER */
+    dr_mix[1] = DR_DRONE0;
     fa_tune_hz = 440;
     glo_tune_c = 0;
     glo_transpose = 0;
@@ -1145,6 +1224,13 @@ static void fa_cfg_load(void)
         }
         {   uint32_t bc = *fa_cfg_byte(25u + FA_NCC);   /* BREATH CURVE as the last sound had it: 0x40 + 0..20; else 0 */
             fm_breath_curve = (int8_t)(bc >= 0x40u && bc <= 0x54u ? (int32_t)bc - 0x4A : 0);
+        }
+        {   uint32_t hb = *fa_cfg_byte(31u + FA_NCC);   /* HOLD: 0x30 | 0 REPLACE, 1 ADD; anything else (erased): REPLACE */
+            hold_add = (uint8_t)((hb & 0xFEu) == 0x30u ? hb & 1u : 0u);
+        }
+        for (i = 0; i < 2u; i++) {                      /* the DRONE MIXER: 0x80 | level / 5 %; anything else: as it comes */
+            uint32_t mb = *fa_cfg_byte(26u + FA_NCC + i);
+            dr_mix[i] = (uint8_t)(mb >= 0x80u && mb <= 0x94u ? (mb - 0x80u) * 5u : i ? DR_DRONE0 : DR_LEAD0);
         }
         {   uint32_t np = *fa_cfg_byte(20u + FA_NCC);   /* NOTE PRIORITY 0 LAST, 1 LOW, 2 HIGH; erased (0xFF): LAST, the default */
             glo_note_prio = (uint8_t)(np <= 2u ? np : 0u);
@@ -1199,6 +1285,9 @@ static void fa_cfg_save(void)
     *fa_cfg_byte(19u + FA_NCC) = (uint8_t)(glo_transpose + 12);
     *fa_cfg_byte(20u + FA_NCC) = glo_note_prio;
     *fa_cfg_byte(17u + FA_NCC) = (uint8_t)(0xC0u | fa_clk);
+    *fa_cfg_byte(31u + FA_NCC) = (uint8_t)(0x30u | (hold_add & 1u));   /* HOLD: 0 REPLACE, 1 ADD */
+    *fa_cfg_byte(26u + FA_NCC) = (uint8_t)(0x80u | dr_mix[0] / 5u);    /* the DRONE MIXER */
+    *fa_cfg_byte(27u + FA_NCC) = (uint8_t)(0x80u | dr_mix[1] / 5u);
 #if BOARD_SMK37
     *fa_cfg_byte(21u + FA_NCC) = (uint8_t)(0x80u | smk_out_mode);
     *fa_cfg_byte(22u + FA_NCC) = smk_out_ch;
@@ -1212,6 +1301,14 @@ static void fa_cfg_save(void)
             *fa_cfg_byte(9u + FA_NCC + i) = (uint8_t)song.g[FA_GID2[i]];
     }
     settings_save();                                      /* (deferred while anything plays) */
+}
+static void fa_hold_mode(uint32_t add)               /* HOLD's way (the ARP pop-up), kept at once */
+{
+    if (add == hold_add)
+        return;
+    hold_add = (uint8_t)add;
+    fa_cfg_dirty = 1;
+    fa_cfg_save();
 }
 static void fa_gl_close(void)
 {
@@ -1892,6 +1989,10 @@ static void fa_scene(void)
         fa_sc_dialog();
     else if (fa_sq)
         fa_seq_dialog();
+    else if (fa_ar == 3u)
+        fa_tr_dialog();
+    else if (fa_ar == 2u)
+        fa_dm_dialog();
     else if (fa_ar)
         fa_ar_dialog();
     else if (fa_sv)
@@ -1948,6 +2049,9 @@ static uint32_t fa_signature(void)
     h = (h ^ fa_sv_slot ^ (uint32_t)fa_sv_pos << 8 ^ (uint32_t)(fa_sv_conf | fa_sv_yes << 1) << 12 ^ (uint32_t)t->user << 16 ^ (uint32_t)fa_msg_on() << 24) * 16777619u;
     for (i = 0; i < 12u; i++)
         h = (h ^ (uint8_t)fa_sv_name[i]) * 16777619u;
+    h = (h ^ hold_add ^ (uint32_t)(fa_ar & 2u ? fa_ar : 0u) << 3 ^ (uint32_t)fa_dm_row << 2 ^ (uint32_t)dr_mix[0] << 8 ^ (uint32_t)dr_mix[1] << 16) * 16777619u;                        /* the ARP pop-up's HOLD line: REPLACE / ADD (P_AHOLD is in t->p) */
+    for (i = 0; i < 16u && fa_msg[i]; i++)                 /* the notice's text ("DRONE ON" then "DRONE OFF" within its 1.5 s) */
+        h = (h ^ (uint8_t)fa_msg[i]) * 16777619u;
     h = (h ^ fa_sq ^ (uint32_t)fa_sq_rec << 1 ^ (uint32_t)fa_sq_cur << 2 ^ (uint32_t)song.playing << 8 ^ (uint32_t)fa_sq_title_on() << 7 ^
          (uint32_t)(song.playing ? t->seq_idx : 0u) << 9 ^ (uint32_t)fa_sq_blink() << 16 ^ (uint32_t)fa_sc << 20 ^ (uint32_t)fa_sc_row << 21) * 16777619u;
     for (i = 0; i < NSTEP; i++)
@@ -2142,7 +2246,7 @@ static void fa_draw(void)
 }
 
 #include "fmini_splash.h"
-static void fa_splash(void)                              /* the picture (assets/fmini-splash.png), the version bottom right: power-on (3 s, main.c) and ABOUT */
+static void fa_splash(void)                              /* the picture (assets/fmini-splash-wind.png), its name and the version under it: power-on (3 s, main.c) and ABOUT */
 {
     uint32_t band, x, y;
     for (band = 0; band < 2u; band++) {
@@ -2151,7 +2255,9 @@ static void fa_splash(void)                              /* the picture (assets/
         for (y = band * 120u; y < band * 120u + 120u; y++)
             for (x = 0; x < 240u; x++)
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
-        cv_text_on(232 - text_w(&AF_S, FMINI_VERSION " CC2.2"), 220, &AF_S, FMINI_VERSION " CC2.2", FA_CR, 0);   /* CC2: the build with breath control (breath.h) */
+        cv_rect(0, 206, 240, 34, 0);                      /* the wind synth version: breath control (breath.h), drones (seq.c) */
+        cv_text_on(120 - text_w(&AF_M, "WIND SYNTH EDITION") / 2, 206, &AF_M, "WIND SYNTH EDITION", FA_OR, 0);
+        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " DRONE.5") / 2, 224, &AF_S, FMINI_VERSION " DRONE.5", FA_CR, 0);
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }
@@ -2454,7 +2560,14 @@ static void fa_buttons(uint32_t pressed)
                 fa_arp_down = 0;
                 if (!fa_arp_done) {                           /* the tap */
                     track_t *t = TSEL;
-                    if (!(t->p[P_AMODE] && !fa_ar)) {         /* (not: on, and off the pop-up: that tap only opens it) */
+                    if (fa_ar >= 2u) {                        /* the DRONE MIXER, TRANSPOSE: closed */
+                        fa_ar = 0;
+                        fa_arp_done = 1;
+                    } else if (latch_on(t)) {                 /* drones: the mixer, not the arpeggiator */
+                        fa_arp_show();
+                        fa_ar = 2;
+                        fa_arp_done = 1;
+                    } else if (!(t->p[P_AMODE] && !fa_ar)) {         /* (not: on, and off the pop-up: that tap only opens it) */
                         if (t->p[P_AMODE]) {
                             fa_ar_last = (uint8_t)t->p[P_AMODE];
                             t->p[P_AMODE] = 0;
@@ -2462,12 +2575,20 @@ static void fa_buttons(uint32_t pressed)
                             t->p[P_AMODE] = fa_ar_last ? fa_ar_last : 1;
                         }
                     }
-                    fa_arp_show();
+                    if (!fa_arp_done)
+                        fa_arp_show();
                 }
             } else if (!fa_arp_done && (uint32_t)(fm1_ms - fa_arp_t0) >= 450u) {   /* the hold */
                 fa_arp_done = 1;
                 TSEL->p[P_AHOLD] = (int16_t)!TSEL->p[P_AHOLD];
-                fa_arp_show();
+                if (TSEL->p[P_AMODE])
+                    fa_arp_show();
+                else {                                    /* the arpeggiator off (the latch): no pop-up to tap away, a
+                                                           * notice (the ARP button blinks while HOLD is on) */
+                    fa_ar = 0;
+                    str_cpy(fa_msg, TSEL->p[P_AHOLD] ? "DRONE ON" : "DRONE OFF", 16);
+                    fa_msg_until = fm1_ms + 1500u;
+                }
             }
         }
     }
@@ -2595,10 +2716,35 @@ static void fa_buttons(uint32_t pressed)
                 fa_goto(PG_BTN[i] == B_SCL && fa_page == 1u ? 2u : TO[i]);
             }
         }
-    if ((pressed >> panel.btn[B_OCTDN]) & 1u)
-        song.octave = song.octave > -3 ? song.octave - 1 : song.octave;
-    if ((pressed >> panel.btn[B_OCTUP]) & 1u)
-        song.octave = song.octave < 3 ? song.octave + 1 : song.octave;
+    {   /* OCT- / OCT+: the octave, on the press; held 0.5 s, the TRANSPOSE pop-up instead. In it, a semitone */
+        static uint8_t down;                              /* the button held: 0 none, else its label + 1 */
+        static int8_t was;
+        static uint32_t t0;
+        for (i = 0; i < 2u; i++) {
+            const uint32_t lb = i ? B_OCTUP : B_OCTDN;
+            const int32_t d = i ? 1 : -1;
+            if (!((pressed >> panel.btn[lb]) & 1u))
+                continue;
+            if (fa_ar == 3u) {
+                fa_tr_turn(d);
+                continue;
+            }
+            down = (uint8_t)(lb + 1u);
+            was = (int8_t)song.octave;
+            t0 = fm1_ms;
+            song.octave = clamp(song.octave + d, -3, 3);
+        }
+        if (down) {
+            if (!((fm1_in.buttons >> panel.btn[down - 1u]) & 1u))
+                down = 0;
+            else if ((uint32_t)(fm1_ms - t0) >= 500u) {
+                down = 0;
+                song.octave = was;
+                fa_arp_show();                            /* (the other pop-ups close) */
+                fa_ar = 3;
+            }
+        }
+    }
 }
 
 /* the instrument is MONO, like the one it follows (one voice: a new key retriggers the contours and glides when GLIDE
@@ -2887,6 +3033,11 @@ static void fa_input(void)
 #endif
         fa_preset(s);
     }
+    {   static uint8_t dm;                                  /* the DRONE MIXER or TRANSPOSE closed, whichever way: kept */
+        if (dm && fa_ar < 2u)
+            fa_cfg_save();
+        dm = fa_ar >= 2u;
+    }
     fa_track_preset();                                      /* a new preset (the knob, a Program Change, a saved one): the screen stays */
     fa_cc_poll();                                         /* the CCs the MIDI inputs brought */
     if (fa_gl || fa_sq || fa_ar || fa_sv || fa_page != 6u)
@@ -3088,6 +3239,26 @@ static void fa_input(void)
             (void)panel_enc(EN_K1 + k);
         return;
     }
+    if (fa_ar == 3u) {                                    /* TRANSPOSE */
+        if ((s = panel_enc(EN_SELECT)) != 0)
+            fa_tr_turn(s);
+        if ((s = panel_enc(EN_ALGO)) != 0)
+            fa_tr_turn(s);
+        for (k = 0; k < 4u; k++)
+            if ((s = panel_enc(EN_K1 + k)) != 0)
+                fa_tr_turn(s);
+        return;
+    }
+    if (fa_ar == 2u) {                                    /* the DRONE MIXER */
+        if ((s = panel_enc(EN_SELECT)) != 0)
+            fa_dm_row = s > 0;
+        if ((s = panel_enc(EN_ALGO)) != 0)
+            fa_dm_turn(fa_dm_row, s);
+        for (k = 0; k < 4u; k++)
+            if ((s = panel_enc(EN_K1 + k)) != 0 && k < 2u)
+                fa_dm_turn(k, s);
+        return;
+    }
     if (fa_ar) {                                          /* the ARP pop-up (it stays open until closed) */
         if ((s = panel_enc(EN_SELECT)) != 0)
             fa_ar_row = (uint8_t)((fa_ar_row + FA_AR_N + (s > 0 ? 1u : FA_AR_N - 1u)) % FA_AR_N);
@@ -3157,6 +3328,21 @@ static void fa_input(void)
         }
 }
 
+/* the keys of the drones (seq.c, HOLD), bit k = key k, where the keys play them at the octave now: lit, they are the ones
+ * to press again to end them */
+static uint32_t fa_drone_keys(void)
+{
+    const track_t *t = TSEL;
+    uint32_t k, note, m = 0;
+    if (!latch_on(t))
+        return 0;
+    for (k = 0; k < 27u; k++) {
+        note = kb_map(t, k);
+        if (note < 128u)
+            m |= lt_get(lt_pend[trk_index(t)], note) << k;
+    }
+    return m;
+}
 static void fa_leds(void)
 {
     uint8_t nl[LED_BUF] = {0}, nd[LED_BUF] = {0}, nb[LED_BUF] = {0}, nm[LED_BUF] = {0};   /* (LED_BUF: FM1_NCOL on the FM-1) */
@@ -3177,7 +3363,8 @@ static void fa_leds(void)
         led_put(nl, panel.btn[PG_LED[fa_page]], 1);          /* the page's button */
         led_put(nl, panel.btn[B_HOME], fa_page == FA_HOME_PAGE);   /* FILT is HOME's: HOME and EDIT both light */
     }
-    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0);
+    led_put(nl, panel.btn[B_ARP], TSEL->p[P_AMODE] != 0 ||        /* HOLD with the arpeggiator off (the latch): it blinks */
+                                  (TSEL->p[P_AHOLD] && ((fm1_ms >> 9) & 1u)));
     led_put(nl, panel.btn[B_SEQ], fa_sq != 0u || fa_sc != 0u);
     led_put(nl, panel.btn[B_REC], fa_sq_rec != 0u);
     if (fa_tp)                                              /* TAP TEMPO: EDIT blinks at the tempo */
@@ -3187,7 +3374,7 @@ static void fa_leds(void)
     led_put(nl, panel.btn[B_GLO], fa_gl != 0u);
     led_put(nl, panel.btn[B_OCTDN], song.octave < 0);
     led_put(nl, panel.btn[B_OCTUP], song.octave > 0);
-    c = fm1_in.notes | fa_sound_keys();                     /* the keys held, and the notes sounding: arpeggio, sequence, MIDI */
+    c = fm1_in.notes | fa_sound_keys() | fa_drone_keys();   /* the keys held, the notes sounding (arpeggio, sequence, MIDI), the drones */
     for (k = 0; k < 27u; k++)
         led_put(nl, LED_KEY0 + k, (int)((c >> k) & 1u));
 #if BOARD_SMK37

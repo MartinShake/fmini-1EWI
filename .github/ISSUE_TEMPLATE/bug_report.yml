@@ -11,7 +11,7 @@ body:
     attributes:
       label: fmini-1EWI version
       description: The version appears during boot (or GLOBAL->Version).
-      placeholder: "v2.6.8 CC2.2"
+      placeholder: "v2.6.8 DRONE.5"
     validations:
       required: true
   - type: input

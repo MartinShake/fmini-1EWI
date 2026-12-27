@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  The emulation of the classic Minimoog Model D for the M-VAVE FM-1, with breath control for the Akai EWI and other wind controllers, plus onboard effects, arpeggiator, sequencer and more.
+  The emulation of the classic Minimoog Model D for the M-VAVE FM-1, with breath control and playable drones for the Akai EWI and other wind controllers, plus onboard effects, arpeggiator, sequencer and more.
 </p>
 
 <p align="center">
@@ -14,11 +14,35 @@
 </p>
 
 <p align="center">
-  <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://martinshake.github.io/fmini-1EWI/">🎹 Try fmini-1EWI in your browser, with breath control</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a>
+  <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://martinshake.github.io/fmini-1EWI/">🎹 Try fmini-1EWI in your browser, with breath control and drones</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a>
 </p>
 
 > [!NOTE]
-> **fmini-1EWI: an unofficial fork of FMini-1 2.6.8 with breath control (CC2).** This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
+> **fmini-1EWI: an unofficial fork of FMini-1 2.6.8 with breath control (CC2), drones and a quick transpose.** The current version is **DRONE.5**. This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
+
+## Drones (new)
+
+<p>
+  <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen" width="30%">
+  <img src="assets/readme/screen-drone-mixer.png" alt="DRONE MIXER" width="30%">
+  <img src="assets/readme/screen-transpose.png" alt="TRANSPOSE" width="30%">
+</p>
+
+Hold a drone on the FM-1's own keys and play the melody over it with a wind controller, like bagpipes.
+
+1. Hold **ARP** for about half a second, with the arpeggiator off. The screen shows DRONE ON and the ARP button blinks.
+2. Press a key on the FM-1: its note drones on. Its key stays lit. Press the same key again: that note stops and the light goes out. Several keys can drone together.
+3. Play the melody on the wind controller. Breath and pitch bend move the melody only.
+4. Tap **ARP** for the **DRONE MIXER**: KNOB 1 is the lead, KNOB 2 the drone. Tap ARP again to close it. The levels are remembered.
+5. Hold **ARP** again to stop every drone.
+
+The patch can be MONO or POLY. A patch that fades away by itself (MINI LEAD, the first one, does) fades as a drone too. Loading another patch stops the drone. The arpeggiator can't be turned on while HOLD makes drones: hold ARP first.
+
+The latch comes from [FMini-1 Plus](https://github.com/Marcos-A/fmini-1) by [Marcos-A](https://github.com/Marcos-A), changed here so that only the FM-1's keys latch, each key is an on/off switch, and each drone has its own voice.
+
+## Quick transpose (new)
+
+Hold **OCT-** or **OCT+** for half a second: the TRANSPOSE screen opens. Tap OCT- or OCT+ (or turn ALGORITHM) for a semitone at a time, up to 12 either way, and press **HOME**. It moves the whole instrument, the wind controller included, and is remembered. Set it before you play: a change stops the notes and drones that are sounding. It is the same setting as TRANSPOSE in the GLO list.
 
 ## Breath control (this fork)
 
@@ -32,14 +56,14 @@
 
 **Try it first, without touching your FM-1:** [play fmini-1EWI in your browser](https://martinshake.github.io/fmini-1EWI/). Connect a wind controller that sends breath as CC2, open the page in Chrome or Edge, and allow MIDI when asked. The keys on the page itself always play at full breath.
 
-**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1EWI/releases). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The splash screen then says `v2.6.8 CC2.2`. It has had little testing so far and comes with no warranty: use it at your own risk. There is no SMK-37 build.
+**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1EWI/releases/latest). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The start-up screen then says `WIND SYNTH EDITION v2.6.8 DRONE.5`. The drones, mixer and transpose have been tested in the browser version, not yet on a real FM-1: reports are welcome in [Issues](https://github.com/MartinShake/fmini-1EWI/issues). It comes with no warranty: use it at your own risk. There is no SMK-37 build.
 
 The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`tests/breath_test.c`](tests/breath_test.c). The behaviour follows [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth); the code is new and was written with [Claude](https://claude.ai).
 
 ## 1. Screenshots
 
 <p align="center">
-  <img src="assets/readme/screen-splash.png" alt="Splash screen" width="23%">
+  <img src="assets/readme/screen-wind-splash.png" alt="Start-up screen" width="23%">
   <img src="assets/readme/screen-osc.png" alt="OSC page" width="23%">
   <img src="assets/readme/screen-mix.png" alt="MIX page" width="23%">
   <img src="assets/readme/screen-filter.png" alt="FILTER page" width="23%">
@@ -54,7 +78,7 @@ The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`t
 
 ## 2. Installation
 
-**This is the version with Breath Control.** Download it here: [fmini-1EWI firmware for the FM-1](https://github.com/MartinShake/fmini-1EWI/releases/tag/v2.6.8-cc2.2) (the file `fmini-1-fm1-2.6.8-cc2.2.fwsc`, under Assets).
+**This is the version with Breath Control and drones.** Download it here: [fmini-1EWI firmware for the FM-1](https://github.com/MartinShake/fmini-1EWI/releases/latest) (the file `fmini-1-fm1-2.6.8-drone.5.fwsc`, under Assets). The earlier version, with breath control only, is still available: [CC2.2](https://github.com/MartinShake/fmini-1EWI/releases/tag/v2.6.8-cc2.2).
 
 Back up your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher.
 
@@ -65,6 +89,8 @@ Supports the new FM-1 versions (with the UC25HQ80 flash chip).
 FMini-1 was made by Guilherme Ruppert. It is inspired and partially based on the [Felucca](https://github.com/hugelton/Felucca) project by Leo Kuroshita (Hügelton Instruments).
 
 **Breath control (this fork)** is based on the behaviour of [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth) by [jcroft](https://github.com/jcroft), which was the reference for how CC2 breath plays the FM-1. Many thanks to jcroft for sharing that work.
+
+**Drones (this fork)** are based on the HOLD latch of [FMini-1 Plus](https://github.com/Marcos-A/fmini-1) by [Marcos-A](https://github.com/Marcos-A). Many thanks to Marcos-A for sharing it.
 
 **AI disclaimer:** this project was developed with the assistance of [Claude](https://claude.ai), an AI model by Anthropic.
 
