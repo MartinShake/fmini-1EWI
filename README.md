@@ -15,7 +15,7 @@
 </p>
 
 > [!NOTE]
-> **Unofficial fork: FMini-1 2.6.8 with breath control (CC2).** This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
+> **fmini-1EWI: an unofficial fork of FMini-1 2.6.8 with breath control (CC2).** This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
 
 ## Breath control (this fork)
 
@@ -27,7 +27,7 @@
 - It plays the notes that arrive by MIDI, and the arpeggiator playing them. The FM-1's own keys and the sequencer sound at full breath.
 - CC2 can no longer be assigned on the MIDI CC page.
 
-**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1/releases). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The splash screen then says `v2.6.8 CC2.2`. It has had little testing so far and comes with no warranty: use it at your own risk. There is no SMK-37 build.
+**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1EWI/releases). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The splash screen then says `v2.6.8 CC2.2`. It has had little testing so far and comes with no warranty: use it at your own risk. There is no SMK-37 build.
 
 The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`tests/breath_test.c`](tests/breath_test.c). The behaviour follows [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth); the code is new and was written with [Claude](https://claude.ai).
 
