@@ -1,3 +1,6 @@
+> [!WARNING]
+> **Experimental firmware: download and install it with care.** It has had little testing and may have faults. **Back up your FM-1 before you install it**, and make sure you know how to restore that backup. You install it at your own risk; there is no warranty.
+
 <p align="center">
   <img src="assets/readme/banner.png" alt="FMini-1 by Ruppert" width="100%">
 </p>
