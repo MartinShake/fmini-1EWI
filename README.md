@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  The emulation of the classic Minimoog Model D for the M-Vave FM1 and SMK-37, plus onboard effects, arpeggiator, sequencer and more.
+  The emulation of the classic Minimoog Model D for the M-VAVE FM-1, with breath control for the Akai EWI and other wind controllers, plus onboard effects, arpeggiator, sequencer and more.
 </p>
 
 <p align="center">
