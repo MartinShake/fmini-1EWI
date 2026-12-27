@@ -1,17 +1,25 @@
 name: Bug report
-description: Something in FMini-1 doesn't work as it should (one bug per issue)
+description: Something in fmini-1EWI doesn't work as it should (one bug per issue)
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Issues are for reproducible bugs only. Suggestions, ideas or Questions go to [Discussions](https://github.com/ruppert/fmini-1/discussions).
+        Issues are for reproducible bugs only. Suggestions, ideas or Questions go to [Discussions](https://github.com/MartinShake/fmini-1EWI/discussions).
   - type: input
     id: version
     attributes:
-      label: Fmini-1 version
+      label: fmini-1EWI version
       description: The version appears during boot (or GLOBAL->Version).
-      placeholder: "v0.0.0 - FM-1 or SMK-37?"
+      placeholder: "v2.6.8 CC2.2"
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Wind controller
+      description: Which wind controller do you use, and how is it connected (USB or MIDI)? Write "none" if you don't use one.
+      placeholder: "Akai EWI USB, over USB"
     validations:
       required: true
   - type: textarea
