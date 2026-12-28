@@ -11,7 +11,7 @@ body:
     attributes:
       label: fmini-1EWI version
       description: The version appears during boot (or GLOBAL->Version).
-      placeholder: "v2.6.8 EWI.0.6"
+      placeholder: "v2.6.8 EWI.0.7"
     validations:
       required: true
   - type: input

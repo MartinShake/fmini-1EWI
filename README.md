@@ -2,10 +2,10 @@
   <img src="assets/readme/banner-ewi.png" alt="FMini_1EWI by Martin, with an EWI USB wind controller and the FMini-1 by Ruppert synthesizer" width="100%">
 </p>
 
-**fmini-1EWI turns the M-VAVE FM-1 into a Minimoog-style wind synth.** It adds breath control, playable drones and quick transpose to the FMini-1 firmware, for the Akai EWI USB and other wind controllers. **EWI.0.6 is the first official release, and it is still a beta.**
+**fmini-1EWI turns the M-VAVE FM-1 into a Minimoog-style wind synth.** It adds breath control, playable drones and quick transpose to the FMini-1 firmware, for the Akai EWI USB and other wind controllers. **EWI.0.7 is a beta release.**
 
 <p align="center">
-  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download EWI.0.6 (beta)</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
+  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download EWI.0.7 (beta)</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
 </p>
 
 > [!WARNING]
@@ -23,24 +23,24 @@ This is an unofficial version of [FMini-1](https://github.com/ruppert/fmini-1) 2
 Everything else in FMini-1 is still there, including its patches, effects, arpeggiator and sequencer.
 
 <p align="center">
-  <img src="assets/readme/screens.png" alt="Six screens of EWI.0.6: the opening screen, a patch, transpose, the arpeggiator, the drone mixer and breath control" width="100%">
+  <img src="assets/readme/screens.png" alt="Six screens of EWI.0.7: the opening screen, a patch, transpose, the arpeggiator, the drone mixer and breath control" width="100%">
 </p>
 
 ## Install
 
 <p>
-  <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen: WIND SYNTH EDITION v2.6.8 EWI.0.6" width="34%">
+  <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen: WIND SYNTH EDITION v2.6.8 EWI.0.7" width="34%">
 </p>
 
 You can [try it in your browser](https://martinshake.github.io/fmini-1EWI/) first, without touching your FM-1. Use Chrome or Edge, and allow MIDI when asked. Keep only one synth page open at a time.
 
 > [!WARNING]
-> **You install this at your own risk; there is no warranty.** EWI.0.6 has been tested on a real FM-1 with no issues found, but it is still a beta and may have faults. Make a full backup first, and make sure you know how to restore it.
+> **You install this at your own risk; there is no warranty.** EWI.0.7 has been tested on a real FM-1 with no issues found, but it is still a beta and may have faults. Make a full backup first, and make sure you know how to restore it.
 
 1. Make a full backup of your FM-1.
-2. Open the [download page](https://github.com/MartinShake/fmini-1EWI/releases/latest). Under Assets, choose `fmini-1-fm1-2.6.8-ewi.0.6.fwsc`.
+2. Open the [download page](https://github.com/MartinShake/fmini-1EWI/releases/latest). Under Assets, choose `fmini-1-fm1-2.6.8-ewi.0.7.fwsc`.
 3. Install the file with a tool that takes `.fwsc` packages, such as M-Flasher. The original project's web installer won't install this version.
-4. Check that the start-up screen says `WIND SYNTH EDITION v2.6.8 EWI.0.6`.
+4. Check that the start-up screen says `WIND SYNTH EDITION v2.6.8 EWI.0.7`.
 
 It is for the FM-1 only, including newer ones with the UC25HQ80 flash chip. There is no SMK-37 version.
 

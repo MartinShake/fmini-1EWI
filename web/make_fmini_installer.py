@@ -22,7 +22,7 @@ SMK_STEMS = (("fmini-1-smk37", "SMK-37 Pro"), ("fmini-1-smk37-elite", "SMK-37 El
 def package(path, want, label, version):
     raw = Path(path).read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(re.escape(want) + r"_9\d\d", product) or b"FELUCCA-LOADER-1" not in raw:
+    if not re.fullmatch(re.escape(want) + r"_(9\d\d|394\d{6})", product) or b"FELUCCA-LOADER-1" not in raw:
         raise SystemExit(f"{path}: not a Felucca-loader package for {want} (identity {product!r})")
     return {"product": product, "label": label, "file": Path(path).name, "version": version,
             "pkg": "data:application/octet-stream;base64," + base64.b64encode(raw).decode()}
