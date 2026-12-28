@@ -1,136 +1,142 @@
-> [!WARNING]
-> **Experimental firmware: download and install it with care.** It has had little testing and may have faults. **Back up your FM-1 before you install it**, and make sure you know how to restore that backup. You install it at your own risk; there is no warranty.
-
 <p align="center">
   <img src="assets/readme/banner-ewi.png" alt="FMini_1EWI by Martin, with an EWI USB wind controller and the FMini-1 by Ruppert synthesizer" width="100%">
 </p>
 
-<p align="center">
-  The emulation of the classic Minimoog Model D for the M-VAVE FM-1, with breath control and playable drones for the Akai EWI and other wind controllers, plus onboard effects, arpeggiator, sequencer and more.
-</p>
+**fmini-1EWI turns the M-VAVE FM-1 into a Minimoog-style wind synth.** It adds breath control, playable drones and quick transpose to the FMini-1 firmware, for the Akai EWI USB and other wind controllers. **EWI.0.6 is the first official release, and it is still a beta.**
 
 <p align="center">
-  <video src="docs/fmini-ad.mp4" poster="docs/fmini-ad-poster.jpg" controls width="100%"></video>
+  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download EWI.0.6 (beta)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
 </p>
 
-<p align="center">
-  <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://martinshake.github.io/fmini-1EWI/">🎹 Try fmini-1EWI in your browser, with breath control and drones</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a> · <a href="docs/fmini-1EWI-midi-map.pdf">📄 MIDI map (PDF)</a>
-</p>
+> [!WARNING]
+> **This is beta firmware.** Back up your FM-1 before you install it: see [Install](#install).
 
-> [!NOTE]
-> **fmini-1EWI: an unofficial fork of FMini-1 2.6.8 with breath control (CC2), held drone chords and a quick transpose.** The current version is **EWI.0.6**. This is not an official FMini-1 release. The original project, by Guilherme Ruppert, is at [ruppert/fmini-1](https://github.com/ruppert/fmini-1); its web installer installs the official firmware, not this version. Please don't report problems with this version to the original author.
+This is an unofficial version of [FMini-1](https://github.com/ruppert/fmini-1) 2.6.8 by Guilherme Ruppert, who isn't responsible for it. Please report problems on [this project's Issues page](https://github.com/MartinShake/fmini-1EWI/issues), not to him.
 
-## Drones (new)
+## What it adds
 
-<p>
-  <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen" width="30%">
-  <img src="assets/readme/screen-drone-mixer.png" alt="DRONE MIXER: LEAD 100%, DRONE 35%, MOTION off, SPEED 15%" width="30%">
-</p>
+- **Breath control:** your breath moves the volume and the filter together, with a response you can set for each patch.
+- **Drones:** hold a chord on the FM-1's keys and play a melody over it, like bagpipes.
+- **Drone mixer:** balance the drone against your playing with the knobs, or with a slider on your MIDI controller.
+- **Quick transpose:** change key in a few taps, without opening a menu.
 
-Hold a drone on the FM-1's own keys and play the melody over it with a wind controller, like bagpipes.
-
-1. Hold **ARP** for about half a second, with the arpeggiator off. The screen shows DRONE ON and the ARP button blinks.
-2. Play a chord, or a single key, on the FM-1 and let go: it holds, with its keys lit. The next chord replaces it. Lift every finger between chords: a key played while another is still down joins the chord.
-3. Play the melody on the wind controller. Breath and pitch bend move the melody only.
-4. Tap **ARP** for the **DRONE MIXER**: KNOB 1 is the lead, KNOB 2 the drone, and KNOB 3 and KNOB 4 set the drone moving (below). Tap ARP again to close it. All four are remembered.
-5. Hold **ARP** again to stop the drones.
-
-> [!NOTE]
-> **The mix starts with the drone at 35% and the lead at 100%**, so the drone sits well behind your playing.
-> - **Showing something else?** The FM-1 keeps the last mix you saved. Turn KNOB 2 to 35% and tap ARP to close the mixer, which saves it.
-> - **To suit yourself:** KNOB 1 and KNOB 2 move in steps of 5%.
-
-**Mix by MIDI:** the DRONE MIXER also answers to MIDI controls, so a slider on your controller can fade between the drone and the lead while you play. You can change the numbers in GLO > MIDI SETTINGS > MIDI CC.
-
-| CC | Control | What it does |
-|---|---|---|
-| 102 | LEAD | 0 to 100% |
-| 103 | DRONE | 0 to 100% |
-| 104 | MOTION | OFF, then 5 to 100% |
-| 105 | SPEED | 0 to 100% |
-| 106 | BALANCE | 0 is the drone only, 64 both at full, 127 the lead only. About 105 is the 35/100 starting mix |
-
-📄 **[MIDI map for EWI.0.6 (PDF)](docs/fmini-1EWI-midi-map.pdf)**: every MIDI control the FM-1 answers to, with its number and values, and how to match them to your controller.
-
-**Drone motion:** KNOB 3 (**MOTION**) opens and closes the drones' filter by itself, from OFF up to two octaves either way. KNOB 4 (**SPEED**) goes from one sweep in 20 seconds to three a second. Each note moves a little out of step with the others, and the melody is left alone. Try MOTION at 75% and SPEED at 15% on patch 006.
-
-The patch can be MONO or POLY. A patch that fades away by itself (MINI LEAD, the first one, does) fades as a drone too. Loading another patch stops the drone. The arpeggiator can't be turned on while HOLD makes drones: hold ARP first.
-
-The latch comes from [FMini-1 Plus](https://github.com/Marcos-A/fmini-1) by [Marcos-A](https://github.com/Marcos-A), changed here so that only the FM-1's keys latch, each new chord replaces the last, and each drone has its own voice.
-
-## Quick transpose (new)
-
-<img src="assets/readme/screen-transpose.png" alt="The TRANSPOSE screen at -2: C sounds B flat, with the TR -2 reminder in the top left corner" width="30%">
-
-Hold **OCT-** or **OCT+** for half a second: the TRANSPOSE screen opens. Tap OCT- or OCT+ (or turn ALGORITHM) for a semitone at a time, up to 12 either way, and press **HOME**. It moves the whole instrument, the wind controller included, and is remembered. Set it before you play: a change stops the notes and drones that are sounding. It is the same setting as TRANSPOSE in the GLO list.
-
-> [!NOTE]
-> **Transpose is remembered when you switch the FM-1 off.** It does not go back to C by itself.
-> - **To keep a setting:** press HOME to close the TRANSPOSE screen, stop all notes and drones, and wait a few seconds before switching off.
-> - **To go back to normal pitch:** hold OCT- or OCT+, tap them until the screen shows **0** and "C SOUNDS C", then press HOME.
-> - **Out of tune with other players?** Check this first. An orange box such as **TR -2** shows in the top left corner of the screen whenever transpose isn't 0.
-
-## Breath control (this fork)
-
-<img src="assets/readme/screen-breath.png" alt="BREATH CURVE in PRESET SETTINGS" width="30%">
-
-- **CC2 moves the volume and the filter cutoff together**, on top of the patch. Full breath is the patch as it is stored; no breath is silent, with the cutoff 4 octaves lower.
-- **BREATH CURVE, saved with each patch.** On the FILT page press EDIT (PRESET SETTINGS), move to the last line with SELECT and turn ALGORITHM: 0 is in proportion, up to +10 opens with less breath, down to -10 needs a harder blow. Save the patch to keep it.
-- It sleeps until the first CC2 above 0, so nothing changes without a breath controller. CC121 or a restart puts it back to sleep.
-- It plays the notes that arrive by MIDI, and the arpeggiator playing them. The FM-1's own keys and the sequencer sound at full breath.
-- CC2 can no longer be assigned on the MIDI CC page.
-
-**Try it first, without touching your FM-1:** [play fmini-1EWI in your browser](https://martinshake.github.io/fmini-1EWI/). Connect a wind controller that sends breath as CC2, open the page in Chrome or Edge, and allow MIDI when asked. The keys on the page itself always play at full breath. Keep only one synth page open at a time: a wind controller plays every open page at once, while the keys and buttons work only the page in front.
-
-**Install (FM-1 only):** download the `.fwsc` file from [Releases](https://github.com/MartinShake/fmini-1EWI/releases/latest). Make a full backup of your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher. The start-up screen then says `WIND SYNTH EDITION v2.6.8 EWI.0.6`. This version has been tested on a computer only, not yet on a real FM-1, so it is experimental: reports are welcome in [Issues](https://github.com/MartinShake/fmini-1EWI/issues). It comes with no warranty: use it at your own risk. There is no SMK-37 build.
-
-The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`tests/breath_test.c`](tests/breath_test.c). The behaviour follows [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth); the code is new and was written with [Claude](https://claude.ai).
-
-## 1. Screenshots
+Everything else in FMini-1 is still there, including its patches, effects, arpeggiator and sequencer.
 
 <p align="center">
   <img src="assets/readme/screens.png" alt="Six screens of EWI.0.6: the opening screen, a patch, transpose, the arpeggiator, the drone mixer and breath control" width="100%">
 </p>
 
-## 2. Installation
+## Install
 
-**This is the version with Breath Control and drones.** Download it here: [fmini-1EWI firmware for the FM-1](https://github.com/MartinShake/fmini-1EWI/releases/latest) (the file `fmini-1-fm1-2.6.8-ewi.0.6.fwsc`, under Assets).
+<p>
+  <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen: WIND SYNTH EDITION v2.6.8 EWI.0.6" width="34%">
+</p>
 
-Back up your FM-1 first, then flash the file with a tool that takes `.fwsc` packages, such as M-Flasher.
+You can [try it in your browser](https://martinshake.github.io/fmini-1EWI/) first, without touching your FM-1. Use Chrome or Edge, and allow MIDI when asked. Keep only one synth page open at a time.
 
-Supports the new FM-1 versions (with the UC25HQ80 flash chip).
+> [!WARNING]
+> **You install this at your own risk; there is no warranty.** EWI.0.6 has been tested on a real FM-1 with no issues found, but it is still a beta and may have faults. Make a full backup first, and make sure you know how to restore it.
 
-## 3. Things to Try
+1. Make a full backup of your FM-1.
+2. Open the [download page](https://github.com/MartinShake/fmini-1EWI/releases/latest). Under Assets, choose `fmini-1-fm1-2.6.8-ewi.0.6.fwsc`.
+3. Install the file with a tool that takes `.fwsc` packages, such as M-Flasher. The original project's web installer won't install this version.
+4. Check that the start-up screen says `WIND SYNTH EDITION v2.6.8 EWI.0.6`.
 
-Five short recipes for EWI.0.6. You can try them all in the [browser version](https://martinshake.github.io/fmini-1EWI/) first, without touching your FM-1.
+It is for the FM-1 only, including newer ones with the UC25HQ80 flash chip. There is no SMK-37 version.
 
-### Make it respond to your breath
+## Connect your wind controller
+
+<p>
+  <img src="assets/readme/connect-ewi.png" alt="Akai EWI USB to a USB MIDI host box by USB cable, then from its MIDI OUT to the MIDI IN of the FM-1. The host box has its own power supply, 9V DC or USB-C" width="100%">
+</p>
+
+The FM-1 can't power or run a USB wind controller directly, so an Akai EWI USB needs a USB MIDI host box in between. This is the set-up I use:
+
+1. Power the host box. I use a **CME H4MIDI WC**, which takes either USB-C power or a 9V DC supply (1A, negative centre, like many guitar pedals).
+2. Plug the EWI USB into the host box, which also powers the EWI.
+3. Run a cable from the box's MIDI OUT to the FM-1's MIDI IN. I use a **BOSS BMIDI-1-35** (5-pin MIDI to 3.5 mm TRS, 30 cm / 1 ft).
+4. Play. The EWI USB sends breath as **CC2** automatically, so there's nothing to set.
+
+Other wind controllers may need setting to send breath as CC2.
+
+## How to use it
+
+### Breath control
+
+<p>
+  <img src="assets/readme/screen-breath.png" alt="PRESET SETTINGS with BREATH CURVE at +5 and its curve" width="34%">
+</p>
+
+Full breath plays the patch as it was made. Less breath makes it quieter and darker, and no breath is silent.
+
+To change the response, set the **BREATH CURVE**:
 
 1. On the **FILT** page, press **EDIT**.
 2. Turn **SELECT** to the last line, **BREATH CURVE**.
-3. Turn **ALGORITHM** up if you want the sound to open with less breath, or down if you like to blow harder.
+3. Turn **ALGORITHM** up, to +10, to open the sound with less breath, or down, to -10, if you like to blow harder.
 4. Save the patch to keep it.
+
+Breath affects notes from your wind controller, and the arpeggiator when it plays them. The FM-1's own keys and the sequencer always play at full breath.
+
+### Drones
+
+<p>
+  <img src="assets/readme/screen-drone-on.png" alt="The screen says DRONE ON" width="34%">
+</p>
+
+1. With the arpeggiator off, hold **ARP** for about half a second. The screen shows DRONE ON and the button blinks.
+2. Play a chord or a single key on the FM-1 and let go. It holds, and its keys stay lit.
+3. Play the melody on your wind controller. Breath and pitch bend leave the drone alone.
+4. To change chord, lift every finger, then play the next one. It replaces the last.
+5. Hold **ARP** again to stop.
+
+### Drone mixer
+
+<p>
+  <img src="assets/readme/screen-drone-mixer.png" alt="DRONE MIXER: LEAD 100%, DRONE 35%, MOTION OFF, SPEED 15%" width="34%">
+</p>
+
+With drones on, tap **ARP** to open the mixer, and tap it again to close and save it.
+
+| Knob | Control | What it does |
+|---|---|---|
+| KNOB 1 | LEAD | How loud your playing is |
+| KNOB 2 | DRONE | How loud the drone is |
+| KNOB 3 | MOTION | How far the drone's tone moves by itself |
+| KNOB 4 | SPEED | How fast it moves, from one sweep in 20 seconds to three a second |
+
+**The mix starts with the lead at 100% and the drone at 35%**, so the drone sits well behind your playing. If yours shows something else, the FM-1 has kept a mix saved earlier.
+
+### Quick transpose
+
+<p>
+  <img src="assets/readme/screen-transpose.png" alt="The TRANSPOSE screen at -2: C sounds B flat" width="34%">
+</p>
+
+1. Hold **OCT-** or **OCT+** for half a second.
+2. Tap **OCT-** or **OCT+** to move a semitone at a time, up to 12 either way.
+3. Press **HOME**.
+
+It moves everything, including your wind controller. Set it before you play, because a change stops any notes and drones. **It is remembered when you switch off:** a box such as **TR -2** shows in the top left corner whenever it isn't 0. Before switching off, stop all notes and wait a few seconds so that it saves.
+
+## Things to try
 
 ### Play over your own chords
 
 1. Choose patch **006**.
 2. Hold **ARP** until it blinks.
-3. Play a chord on the FM-1 and let go. It holds.
+3. Play a chord on the FM-1 and let go.
 4. Play a melody over it on your wind controller.
-5. Lift your fingers, then play another chord. It replaces the first.
-6. Hold **ARP** again to stop.
-
-### Balance the chord and melody
-
-1. With a chord holding, tap **ARP** to open the DRONE MIXER.
-2. Set **KNOB 1** (LEAD) to 100%.
-3. Set **KNOB 2** (DRONE) to 35%, then adjust by ear.
 
 ### Make the chord move
 
-1. In the DRONE MIXER, set **KNOB 3** (MOTION) to 75%.
-2. Set **KNOB 4** (SPEED) to 15% for a slow sweep.
-3. Hold a long note over it on your wind controller. Only the chord moves.
+<p>
+  <img src="assets/readme/screen-drone-motion.png" alt="DRONE MIXER with MOTION at 75% and SPEED at 15%" width="34%">
+</p>
+
+1. With the chord holding, tap **ARP** to open the drone mixer.
+2. Set **KNOB 3** (MOTION) to 75% and **KNOB 4** (SPEED) to 15%.
+3. Hold a long note over it. Only the chord moves.
 
 ### Play like bagpipes
 
@@ -138,23 +144,59 @@ Five short recipes for EWI.0.6. You can try them all in the [browser version](ht
 2. Play a low **A** and the **E** above it together, then let go.
 3. Play a tune in A over the top.
 
-## 4. Connecting an EWI USB
+### Fade between drone and melody
 
-To connect an Akai EWI USB to an M-VAVE FM-1, you will need a USB MIDI host, as the FM-1 cannot directly act as a USB host for the EWI. There are a few options; I use a CME H4MIDI WC.
+1. Set a slider on your MIDI controller to **CC106**.
+2. With a chord holding, play a melody.
+3. Move the slider: one end is the drone only, the middle is both at full, and the other end is your melody only.
 
-Connect the EWI USB to the host, then connect its MIDI output to the FM-1 using the appropriate MIDI connection. The host provides the USB connectivity and power required by the EWI, allowing you to use it as a wind controller to play the FM-1's synthesiser sounds, with breath and bite control.
+## MIDI control
 
-- **Cable:** I use a BOSS BMIDI-1-35 (30 cm / 1 ft, 5-pin MIDI to 3.5 mm TRS). The 5-pin end goes into the host's MIDI OUT, and the 3.5 mm end into the FM-1's MIDI IN.
-- **Breath setting:** the EWI USB sends breath as **CC2** automatically, so there's nothing to set. Other wind controllers may need setting to CC2.
+<p>
+  <img src="assets/readme/screen-midi-cc.png" alt="The MIDI CC list: LEAD 102, DRONE 103, MOTION 104, SPEED 105, BALANCE 106" width="34%">
+</p>
 
-## 5. Credits
+The drone mixer answers to these MIDI controls:
 
-FMini-1 was made by Guilherme Ruppert. It is inspired and partially based on the [Felucca](https://github.com/hugelton/Felucca) project by Leo Kuroshita (Hügelton Instruments).
+| CC | Control | Range |
+|---|---|---|
+| 102 | LEAD | 0 to 100% |
+| 103 | DRONE | 0 to 100% |
+| 104 | MOTION | OFF, then 5 to 100% |
+| 105 | SPEED | 0 to 100% |
+| 106 | BALANCE | 0 drone only, 64 both at full, 127 lead only |
 
-**Breath control (this fork)** is based on the behaviour of [FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth) by [jcroft](https://github.com/jcroft), which was the reference for how CC2 breath plays the FM-1. Many thanks to jcroft for sharing that work.
+CC60 turns drones on (64 to 127) and off (0 to 63) while the arpeggiator is off.
 
-**Drones (this fork)** are based on the HOLD latch of [FMini-1 Plus](https://github.com/Marcos-A/fmini-1) by [Marcos-A](https://github.com/Marcos-A). Many thanks to Marcos-A for sharing it.
+**To use a different number:** open **GLO** > MIDI SETTINGS > MIDI CC, turn **SELECT** to the control, then move the knob or slider on your controller. CC2 is kept for breath.
 
-**AI disclaimer:** this project was developed with the assistance of [Claude](https://claude.ai), an AI model by Anthropic.
+The [MIDI map](docs/fmini-1EWI-midi-map.pdf) lists all 58 controls you can map, and everything else the FM-1 sends and receives.
 
-<p align="center"><sub>Based on <a href="https://github.com/hugelton/Felucca">Felucca</a> by Leo Kuroshita · <a href="LICENSE">GPL-3.0-only</a></sub></p>
+## Help
+
+<p>
+  <img src="assets/readme/screen-tr-box.png" alt="The FILTER page with the orange TR -2 box in the top left corner" width="34%">
+</p>
+
+- **Out of tune with other players?** Look for a **TR** box in the top left corner. Hold **OCT-** or **OCT+**, tap until the screen shows **0**, then press **HOME**.
+- **MIDI notes are silent?** If your wind controller was unplugged while you weren't blowing, the FM-1 is still waiting for breath. Restart it.
+- **The drone faded away?** Some patches fade by themselves, such as MINI LEAD (000). Try patch 006.
+- **The drone stopped?** Loading another patch or changing the transpose stops it.
+- **The arpeggiator won't turn on?** Drones are on. Hold **ARP** to stop them first.
+
+Found a fault? [Open an issue](https://github.com/MartinShake/fmini-1EWI/issues). Questions and ideas are welcome in [Discussions](https://github.com/MartinShake/fmini-1EWI/discussions).
+
+## Credits
+
+<p>
+  <img src="assets/readme/original-fmini-1.png" alt="The start-up screen of the original FMini-1 by Guilherme Ruppert" width="34%">
+</p>
+
+- **[FMini-1](https://github.com/ruppert/fmini-1)** by Guilherme Ruppert is the firmware this is built on. See its [patch editor](https://ruppert.github.io/fmini-1/editor/).
+- **[Felucca](https://github.com/hugelton/Felucca)** by Leo Kuroshita (Hügelton Instruments) is the project FMini-1 is inspired by and partly based on.
+- **[FM-1 Windsynth](https://github.com/jcroft/fm1-windsynth)** by [jcroft](https://github.com/jcroft) was the reference for how breath plays the FM-1. The code here is new.
+- **[FMini-1 Plus](https://github.com/Marcos-A/fmini-1)** by [Marcos-A](https://github.com/Marcos-A) is where the drones began: they are based on its HOLD latch.
+
+Many thanks to all four for sharing their work. This project was developed with the assistance of [Claude](https://claude.ai), an AI model by Anthropic.
+
+To build it yourself, see [BUILDING.md](BUILDING.md). Licensed under [GPL-3.0-only](LICENSE); more detail is in [CREDITS.md](CREDITS.md).
