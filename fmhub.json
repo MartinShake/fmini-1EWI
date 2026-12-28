@@ -1,3 +1,11 @@
 {
+  "displayname": "fmini-1EWI",
+  "what": "Play the FM-1 from an EWI or other wind controller. Breath moves volume and filter together, with a breath curve saved in each patch. Hold drone chords under your melody, mix the two, and transpose quickly. A beta fork of FMini-1, with its Minimoog-style sound, effects and sequencer.",
+  "author": "MartinShake",
+  "kinds": ["synth"],
+  "play": "https://martinshake.github.io/fmini-1EWI/",
+  "cheat": "https://github.com/MartinShake/fmini-1EWI/blob/main/docs/fmini-1EWI-user-guide.pdf",
+  "image": "assets/readme/screen-wind-splash.png",
+  "sounds": "CC0: Versilian Studios VSCO-2 Community Edition and VCSL. These recordings are only in the repository, not in the firmware, which makes all its sounds in code. The MP3 demos are recordings of FMini-1 itself.",
   "verify": "hub-f2f77974"
 }
