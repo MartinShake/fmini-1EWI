@@ -25,7 +25,6 @@
 <p>
   <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen" width="30%">
   <img src="assets/readme/screen-drone-mixer.png" alt="DRONE MIXER" width="30%">
-  <img src="assets/readme/screen-transpose.png" alt="TRANSPOSE" width="30%">
 </p>
 
 Hold a drone on the FM-1's own keys and play the melody over it with a wind controller, like bagpipes.
@@ -43,6 +42,8 @@ The patch can be MONO or POLY. A patch that fades away by itself (MINI LEAD, the
 The latch comes from [FMini-1 Plus](https://github.com/Marcos-A/fmini-1) by [Marcos-A](https://github.com/Marcos-A), changed here so that only the FM-1's keys latch, each new chord replaces the last, and each drone has its own voice.
 
 ## Quick transpose (new)
+
+<img src="assets/readme/screen-transpose.png" alt="The TRANSPOSE screen at -2: C sounds B flat, with the TR -2 reminder in the top left corner" width="30%">
 
 Hold **OCT-** or **OCT+** for half a second: the TRANSPOSE screen opens. Tap OCT- or OCT+ (or turn ALGORITHM) for a semitone at a time, up to 12 either way, and press **HOME**. It moves the whole instrument, the wind controller included, and is remembered. Set it before you play: a change stops the notes and drones that are sounding. It is the same setting as TRANSPOSE in the GLO list.
 
