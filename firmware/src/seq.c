@@ -178,8 +178,9 @@ static uint32_t kb_map(const track_t *t, uint32_t k)
 /* ----------------------------------------------------------- latch --- */
 /* HOLD without the arpeggiator, from MarcosA's FMini-1 Plus (https://github.com/Marcos-A/fmini-1): with P_AHOLD on and
  * P_AMODE off, a note whose key is let go keeps sounding, for drones. Here only the panel's keys latch, each on a voice of
- * its own (voice.c drone_on): MIDI IN (a wind controller) plays over the drone, never latches and never ends it. Each key is a
- * switch: a press starts its drone, the next press ends that drone alone. HOLD off (or the arpeggiator on) ends them all.
+ * its own (voice.c drone_on): MIDI IN (a wind controller) plays over the drone, never latches and never ends it. The first
+ * key down after all were up lets go of the drones and the keys pressed while any is down join: a chord holds until the
+ * next one. HOLD off (or the arpeggiator on) ends it.
  * hold_add (the ARP pop-up's HOLD line, fmini_app.c) is the arpeggiator's HOLD only: 0 REPLACE, the first key down after
  * all were up lets go of what was held (as it always was); 1 ADD, every note joins the held ones, a held one again leaves. */
 uint8_t hold_add;
@@ -187,7 +188,7 @@ static uint8_t lt_midi;                             /* the note in input_on / in
 /* (the bitmaps in .pool, zeroed at boot: the SMK-37's .data + .bss keeps its 4 KB of headroom) */
 static uint8_t lt_pend[NTRK][16] __attribute__((section(".pool")));   /* the notes held by the latch: key up, still sounding */
 static uint8_t lt_out[NTRK][16] __attribute__((section(".pool")));    /* .. those whose MIDI OUT note-off waits for the latch too */
-static uint8_t lt_kill[NTRK][16] __attribute__((section(".pool")));   /* a drone's key down again ended it; its key-up is no latch */
+static uint8_t lt_dn[NTRK][16] __attribute__((section(".pool")));     /* the panel's notes whose key is down */
 static uint8_t lt_was[NTRK];                        /* latch_on as the last block saw it */
 static uint32_t lt_get(const uint8_t *m, uint32_t x) { return (m[x >> 3] >> (x & 7u)) & 1u; }
 static void lt_set(uint8_t *m, uint32_t x) { m[x >> 3] |= (uint8_t)(1u << (x & 7u)); }
@@ -204,7 +205,7 @@ static void lt_forget(uint32_t i)                   /* (its notes ended otherwis
 {
     memset(lt_pend[i], 0, 16);
     memset(lt_out[i], 0, 16);
-    memset(lt_kill[i], 0, 16);
+    memset(lt_dn[i], 0, 16);
 }
 
 /* ------------------------------------------------------------- arp --- */
@@ -712,26 +713,22 @@ static __attribute__((noinline)) void lt_release(track_t *t)
     }
 }
 
-/* a note down on track t. 0: it was not played, its drone ended instead (key_on: MIDI OUT a note-off) */
-static int input_on(track_t *t, uint32_t note, uint32_t vel)
+/* a note down on track t */
+static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t li = trk_index(t);
     sus_clr(li, note);                              /* a key down again: the note is struck, not kept */
-    if (!lt_midi && latch_on(t)) {
-        if (lt_get(lt_pend[li], note)) {            /* a drone's key again: that drone ends */
-            lt_clr(lt_pend[li], note);
-            lt_clr(lt_out[li], note);
-            lt_set(lt_kill[li], note);
-            if (!midi_note_held(t, note))
-                rec_release(t, note);
-            drone_off(t, note);
-            return 0;
-        }
-    }
     if (!lt_midi) {
+        if (latch_on(t)) {                          /* the first key down after all were up: a new chord */
+            uint32_t b, m = 0;
+            for (b = 0; b < 16u; b++)
+                m |= lt_dn[li][b];
+            if (!m)
+                lt_release(t);
+        }
+        lt_set(lt_dn[li], note);
         lt_clr(lt_pend[li], note);                  /* (a held note struck again: its key holds it now) */
         lt_clr(lt_out[li], note);
-        lt_clr(lt_kill[li], note);
     }
 #if FELUCCA_FMINI_ONLY
     fa_seq_note(t, note);
@@ -750,17 +747,13 @@ static int input_on(track_t *t, uint32_t note, uint32_t vel)
         drone_on(t, note, vel);
     else
         trk_note_on(t, note, vel);
-    return 1;
 }
 
 static void input_off(track_t *t, uint32_t note)
 {
     uint32_t li = trk_index(t);
     if (!lt_midi) {
-        if (lt_get(lt_kill[li], note)) {            /* its drone ended at the key-down: nothing more */
-            lt_clr(lt_kill[li], note);
-            return;
-        }
+        lt_clr(lt_dn[li], note);
         if (latch_on(t)) {                          /* HOLD, the arpeggiator off: it keeps sounding (lt_release) */
             drone_adopt(t, note);
             lt_set(lt_pend[li], note);
@@ -920,10 +913,8 @@ static void key_on(uint32_t k, track_t *t)
         uint32_t x = kb_chord[k][i];
         if (midi_local_held(t, x))
             continue;
-        if (input_on(t, x, vel))
-            midi_out_event(0x09u | (0x90u | mc) << 8 | x << 16 | vel << 24);
-        else                                        /* its drone ended */
-            midi_out_event(0x08u | (0x80u | mc) << 8 | x << 16);
+        input_on(t, x, vel);
+        midi_out_event(0x09u | (0x90u | mc) << 8 | x << 16 | vel << 24);
     }
     in_key = 0;
     kb_chn[k] = (uint8_t)n;
@@ -1011,10 +1002,8 @@ static void ext_keys_block(void)
         ext_note[k] = (uint8_t)(n + 1u);
         ext_trk[k] = (uint8_t)sel;
         mc = trk_midi_ch(sel);
-        if (input_on(&trk[sel], n, v))
-            midi_out_event(0x09u | (0x90u | mc) << 8 | n << 16 | v << 24);
-        else                                        /* its drone ended */
-            midi_out_event(0x08u | (0x80u | mc) << 8 | n << 16);
+        input_on(&trk[sel], n, v);
+        midi_out_event(0x09u | (0x90u | mc) << 8 | n << 16 | v << 24);
     }
 }
 #endif

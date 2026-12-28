@@ -191,6 +191,30 @@ static int32_t dr_level(uint32_t ti, uint32_t k, uint32_t on)   /* once a block 
     return dr_cut[ti][k] >> 8;
 }
 
+/* .. its MOTION and SPEED, 0 .. 100 % in steps of 5: a slow sine on the drones' cutoff only, each voice a little out of step
+ * with the next. MOTION 100 is two octaves either way, 0 the drones as they are; SPEED 0 .. 100 is 20 s .. 1/3 s a turn */
+#define DR_SPEED0 15u                                   /* about 11 s */
+#define DR_MOT_STEPS (2 * 192 * 1024 / 55)              /* in vmod_t.cutoff's unit, as breath.h's BR_CUT_STEPS */
+static volatile uint8_t dr_mot[2] = {0, DR_SPEED0};
+static const uint32_t DR_INC[21] = {                    /* 0.05 Hz x 60^(n / 20), a turn is 2^32, once a block */
+    155826u, 191227u, 234669u, 287981u, 353404u, 433690u, 532214u,
+    653122u, 801497u, 983579u, 1207027u, 1481237u, 1817741u, 2230692u,
+    2737456u, 3359346u, 4122515u, 5059060u, 6208367u, 7618771u, 9349589u};
+static int32_t dr_dep[NTRK];                            /* smoothed: the depth, << 8 */
+static uint32_t dr_ph[NTRK];
+/* once a block and part -> the depth now. Both noinline: out of the part's render loop (tests/target_budget.py) */
+static __attribute__((noinline)) int32_t dr_motion(uint32_t ti)
+{
+    int32_t want = (int32_t)(dr_mot[0] * DR_MOT_STEPS / 100u) << 8, d = want - dr_dep[ti];
+    dr_dep[ti] = d > -4096 && d < 4096 ? want : dr_dep[ti] + d / 16;
+    dr_ph[ti] += DR_INC[dr_mot[1] / 5u % 21u];
+    return dr_dep[ti] >> 8;
+}
+static __attribute__((noinline)) int32_t dr_sweep(uint32_t ti, uint32_t i, int32_t mot)   /* voice i's cutoff now */
+{
+    return dr_voice[ti][i] ? mulq15(SINE[(dr_ph[ti] + i * 0x2B851EB8u) >> 22], mot) : 0;   /* (0.17 of a turn a voice) */
+}
+
 static uint32_t voice_kills;                            /* voices given up (budget, overload): console, hostsim */
 static void voice_kill(voice_t *v)                      /* fade out over the next block (env_tick stage 4) */
 {
@@ -865,6 +889,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     const int32_t br = br_block(ti % NTRK);             /* breath (CC2): how far below full, 0 = the patch as it is */
 #endif
     const int32_t cut[2] = {dr_level(ti % NTRK, 0, p[P_AHOLD] && !p[P_AMODE]), dr_level(ti % NTRK, 1, 1)};   /* the DRONE MIXER */
+    const int32_t mot = dr_motion(ti % NTRK);
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
     for (i = 0; i < NVOICE; i++) {
@@ -929,6 +954,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (br && br_voice[ti % NTRK][i])               /* breath: the cutoff, down to BR_CUT_OCT octaves below the patch's */
             m.cutoff -= mulq15(br, BR_CUT_STEPS);
 #endif
+        if (mot)                                        /* the DRONE MIXER's MOTION */
+            m.cutoff += dr_sweep(ti % NTRK, i, mot);
         if (v->vel > 110 && e != &ENG_FMINI)            /* accent opens the filter with the env (Felucca's engines; before 1.7.3 FMINI's too: from
                                                          * velocity 111 its cutoff followed the loudness contour, up to 1.7 octaves, and a velocity
                                                          * of 127 or an accented step did the same: on FMINI velocity is loudness only) */

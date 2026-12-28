@@ -821,31 +821,34 @@ static void fa_ar_dialog(void)
 }
 
 /* DRONE MIXER: a tap on ARP while HOLD makes drones (the arpeggiator off, the button blinks) opens it instead of turning
- * the arpeggiator on, which would end them. KNOB 1 the lead, KNOB 2 the drone, or SELECT and ALGORITHM; ARP, HOME or a page
+ * the arpeggiator on, which would end them. KNOB 1 the lead, 2 the drone, 3 and 4 its motion and speed, or SELECT and ALGORITHM; ARP, HOME or a page
  * button closes it. 5 % a detent; a setting, kept with GLOBAL's (saved as it closes) */
 static uint8_t fa_cfg_dirty;                              /* (the settings, below) */
-static uint8_t fa_dm_row;                                 /* 0 LEAD, 1 DRONE */
+static uint8_t fa_dm_row;                                 /* 0 LEAD, 1 DRONE, 2 MOTION, 3 SPEED: KNOB 1 .. 4 */
+static volatile uint8_t *fa_dm_val(uint32_t k) { return k < 2u ? &dr_mix[k] : &dr_mot[k - 2u]; }
 static void fa_dm_turn(uint32_t k, int32_t s)
 {
-    dr_mix[k] = (uint8_t)clamp((int32_t)dr_mix[k] + s * 5, 0, 100);
+    *fa_dm_val(k) = (uint8_t)clamp((int32_t)*fa_dm_val(k) + s * 5, 0, 100);
     fa_dm_row = (uint8_t)k;
     fa_cfg_dirty = 1;
 }
 static void fa_dm_dialog(void)
 {
-    static const char *const LB[2] = {"LEAD", "DRONE"};
+    static const char *const LB[4] = {"LEAD", "DRONE", "MOTION", "SPEED"};
     uint32_t i;
     fa_frame("DRONE MIXER");
-    for (i = 0; i < 2u; i++) {
-        const int32_t y = 68 + (int32_t)i * 60;
+    for (i = 0; i < 4u; i++) {
+        const int32_t y = 58 + (int32_t)i * 34, v = *fa_dm_val(i);
         char val[8];
-        fmt_int(val, dr_mix[i]);
+        fmt_int(val, v);
         str_cpy(val + str_len(val), "%", 2);
+        if (i == 2u && !v)
+            str_cpy(val, "OFF", sizeof val);
         fa_line(y, LB[i], val, i == fa_dm_row);
-        cv_rect(22, y + 22, 196, 12, FA_LINE);
-        cv_rect(22, y + 22, 196 * (int32_t)dr_mix[i] / 100, 12, i == fa_dm_row ? FA_OR : FA_CR);
+        cv_rect(22, y + 18, 196, 6, FA_LINE);
+        cv_rect(22, y + 18, 196 * v / 100, 6, i == fa_dm_row ? FA_OR : FA_CR);
     }
-    fa_ctext(120, 190, &AF_S, "KNOB 1  KNOB 2    ARP=CLOSE", FA_MU);
+    fa_ctext(120, 191, &AF_S, FA_K14 "    ARP=CLOSE", FA_MU);
 }
 
 /* TRANSPOSE: OCT- or OCT+ held 0.5 s opens it from anywhere (the octave goes back to what it was); in it OCT- / OCT+ or any
@@ -1207,6 +1210,8 @@ static void fa_cfg_defaults(void)                         /* GLOBAL's settings a
     hold_add = 0;                           /* HOLD: REPLACE */
     dr_mix[0] = DR_LEAD0;                   /* the DRONE MIXER */
     dr_mix[1] = DR_DRONE0;
+    dr_mot[0] = 0;
+    dr_mot[1] = DR_SPEED0;
     fa_tune_hz = 440;
     glo_tune_c = 0;
     glo_transpose = 0;
@@ -1232,6 +1237,8 @@ static void fa_cfg_load(void)
         for (i = 0; i < 2u; i++) {                      /* the DRONE MIXER: 0x80 | level / 5 %; anything else: as it comes */
             uint32_t mb = *fa_cfg_byte(26u + FA_NCC + i);
             dr_mix[i] = (uint8_t)(mb >= 0x80u && mb <= 0x94u ? (mb - 0x80u) * 5u : i ? DR_DRONE0 : DR_LEAD0);
+            mb = *fa_cfg_byte(28u + FA_NCC + i);        /* .. MOTION, SPEED the same way */
+            dr_mot[i] = (uint8_t)(mb >= 0x80u && mb <= 0x94u ? (mb - 0x80u) * 5u : i ? DR_SPEED0 : 0u);
         }
         {   uint32_t np = *fa_cfg_byte(20u + FA_NCC);   /* NOTE PRIORITY 0 LAST, 1 LOW, 2 HIGH; erased (0xFF): LAST, the default */
             glo_note_prio = (uint8_t)(np <= 2u ? np : 0u);
@@ -1289,6 +1296,8 @@ static void fa_cfg_save(void)
     *fa_cfg_byte(31u + FA_NCC) = (uint8_t)(0x30u | (hold_add & 1u));   /* HOLD: 0 REPLACE, 1 ADD */
     *fa_cfg_byte(26u + FA_NCC) = (uint8_t)(0x80u | dr_mix[0] / 5u);    /* the DRONE MIXER */
     *fa_cfg_byte(27u + FA_NCC) = (uint8_t)(0x80u | dr_mix[1] / 5u);
+    *fa_cfg_byte(28u + FA_NCC) = (uint8_t)(0x80u | dr_mot[0] / 5u);
+    *fa_cfg_byte(29u + FA_NCC) = (uint8_t)(0x80u | dr_mot[1] / 5u);
 #if BOARD_SMK37
     *fa_cfg_byte(21u + FA_NCC) = (uint8_t)(0x80u | smk_out_mode);
     *fa_cfg_byte(22u + FA_NCC) = smk_out_ch;
@@ -2056,7 +2065,8 @@ static uint32_t fa_signature(void)
     h = (h ^ fa_sv_slot ^ (uint32_t)fa_sv_pos << 8 ^ (uint32_t)(fa_sv_conf | fa_sv_yes << 1) << 12 ^ (uint32_t)t->user << 16 ^ (uint32_t)fa_msg_on() << 24) * 16777619u;
     for (i = 0; i < 12u; i++)
         h = (h ^ (uint8_t)fa_sv_name[i]) * 16777619u;
-    h = (h ^ hold_add ^ (uint32_t)(fa_ar & 2u ? fa_ar : 0u) << 3 ^ (uint32_t)fa_dm_row << 2 ^ (uint32_t)dr_mix[0] << 8 ^ (uint32_t)dr_mix[1] << 16) * 16777619u;                        /* the ARP pop-up's HOLD line: REPLACE / ADD (P_AHOLD is in t->p) */
+    h = (h ^ hold_add ^ (uint32_t)(fa_ar & 2u ? fa_ar : 0u) << 3 ^ (uint32_t)fa_dm_row << 24 ^ (uint32_t)dr_mix[0] << 8 ^ (uint32_t)dr_mix[1] << 16) * 16777619u;                        /* the ARP pop-up's HOLD line: REPLACE / ADD (P_AHOLD is in t->p) */
+    h = (h ^ dr_mot[0] ^ (uint32_t)dr_mot[1] << 8) * 16777619u;
     for (i = 0; i < 16u && fa_msg[i]; i++)                 /* the notice's text ("DRONE ON" then "DRONE OFF" within its 1.5 s) */
         h = (h ^ (uint8_t)fa_msg[i]) * 16777619u;
     h = (h ^ fa_sq ^ (uint32_t)fa_sq_rec << 1 ^ (uint32_t)fa_sq_cur << 2 ^ (uint32_t)song.playing << 8 ^ (uint32_t)fa_sq_title_on() << 7 ^
@@ -2264,7 +2274,7 @@ static void fa_splash(void)                              /* the picture (assets/
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
         cv_rect(0, 206, 240, 34, 0);                      /* the wind synth version: breath control (breath.h), drones (seq.c) */
         cv_text_on(120 - text_w(&AF_M, "WIND SYNTH EDITION") / 2, 206, &AF_M, "WIND SYNTH EDITION", FA_OR, 0);
-        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " DRONE.6") / 2, 224, &AF_S, FMINI_VERSION " DRONE.6", FA_CR, 0);
+        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.1") / 2, 224, &AF_S, FMINI_VERSION " EWI.1", FA_CR, 0);
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }
@@ -3258,11 +3268,11 @@ static void fa_input(void)
     }
     if (fa_ar == 2u) {                                    /* the DRONE MIXER */
         if ((s = panel_enc(EN_SELECT)) != 0)
-            fa_dm_row = s > 0;
+            fa_dm_row = (uint8_t)clamp((int32_t)fa_dm_row + (s > 0 ? 1 : -1), 0, 3);
         if ((s = panel_enc(EN_ALGO)) != 0)
             fa_dm_turn(fa_dm_row, s);
         for (k = 0; k < 4u; k++)
-            if ((s = panel_enc(EN_K1 + k)) != 0 && k < 2u)
+            if ((s = panel_enc(EN_K1 + k)) != 0)
                 fa_dm_turn(k, s);
         return;
     }
@@ -3335,8 +3345,8 @@ static void fa_input(void)
         }
 }
 
-/* the keys of the drones (seq.c, HOLD), bit k = key k, where the keys play them at the octave now: lit, they are the ones
- * to press again to end them */
+/* the keys of the drones (seq.c, HOLD), bit k = key k, where the keys play them at the octave now: lit while the
+ * drones hold */
 static uint32_t fa_drone_keys(void)
 {
     const track_t *t = TSEL;

@@ -72,6 +72,43 @@ int main(void)
         }
         START(); drone(48); trk[0].p[P_AHOLD] = 0; run_(Z, S1);
         check("HOLD off: silence", rms(Z, S1 / 2, S1) < 1);
+        {   /* MOTION and SPEED: the drone's cutoff only */
+            double b0 = 9, b1 = 0, c, j = 0, q = 0; uint32_t i, k, d;
+            static const uint8_t SP[2] = {15, 100};
+#define MSTART() do { START(); trk[0].p[P_E0] = 40; dr_dep[0] = 0; dr_ph[0] = 0; } while (0)
+            MSTART(); drone(48); run_(Y, 12 * S1);
+            for (k = 1; k < 12; k++) { c = bright(Y, k * S1, (k + 1) * S1); b0 = fmin(b0, c); b1 = fmax(b1, c); }
+            check("MOTION OFF: the drone's tone stands still", b1 / b0 < 1.1);
+            dr_mot[0] = 75; dr_mot[1] = 15;
+            MSTART(); drone(48); run_(Z, 12 * S1);
+            for (b0 = 9, b1 = 0, k = 1; k < 12; k++) { c = bright(Z, k * S1, (k + 1) * S1); b0 = fmin(b0, c); b1 = fmax(b1, c); }
+            printf("        MOTION 75: the tone moves %.2f to %.2f\n", b0, b1);
+            check("MOTION: it opens and closes", b1 / b0 > 1.5);
+            for (d = 0; d < 2; d++) {                    /* a turn's length, from the phase */
+                uint32_t p0 = dr_ph[0]; double hz;
+                dr_mot[1] = SP[d]; run_(0, CTL); p0 = dr_ph[0]; run_(0, CTL); hz = (dr_ph[0] - p0) / 4294967296. * FS / CTL;
+                printf("        SPEED %d: %.2f s a turn\n", SP[d], 1 / hz);
+                check("SPEED: as marked", d ? fabs(hz - 3) < .01 : fabs(1 / hz - 10.8) < .2);
+            }
+            dr_mot[0] = 0; MSTART(); midi(0x90, 66, 100); run_(Y, 3 * S1);
+            dr_mot[0] = 100; MSTART(); midi(0x90, 66, 100); run_(Z, 3 * S1);
+            check("MOTION leaves the melody alone", fabs(bright(Y, S1, 3 * S1) / bright(Z, S1, 3 * S1) - 1) < .05 && fabs(20 * log10(rms(Y, S1, 3 * S1) / rms(Z, S1, 3 * S1))) < .3);
+            /* thrown about, against the same sweep left alone at each depth: an open filter has steeper edges than a closed one */
+            dr_mot[1] = 100;
+            for (k = 0; k < 2; k++) {
+                double *w = k ? Z : Y;
+                dr_mot[0] = 100; MSTART(); drone(48); run_(w, S1);
+                for (d = 0; d < 120; d++) { dr_mot[0] = k && !(d & 1) ? 0 : 100; run_(w + d * 1024, 1024); }
+            }
+            for (i = 1; i < 120 * 1024; i++) { j = fmax(j, fabs(Y[i] - Y[i-1])); q = fmax(q, fabs(Z[i] - Z[i-1])); }
+            printf("        steepest: the sweep alone %.0f, MOTION thrown about %.0f\n", j, q);
+            check("turning MOTION makes no click", q < 1.1 * j);
+            dr_mot[0] = 100; dr_mot[1] = 100;
+            for (q = 0, k = 0; k < 3; k++) { MSTART(); trk[0].p[P_E0] = k ? k == 1 ? 127 : 0 : 64; trk[0].p[P_E1] = 127; drone(36); drone(84); run_(Z, 3 * S1); for (i = 0; i < 3 * S1; i++) q = fmax(q, fabs(Z[i])); }
+            printf("        loudest at the filter's ends, EMPHASIS full: %.0f\n", q);
+            check("the filter's ends at full MOTION, EMPHASIS full: nothing blows up", q < 100000);
+            dr_mot[0] = 0; dr_mot[1] = DR_SPEED0;
+        }
     }
     printf("%s\n", bad ? "DRONE TEST FAILED" : "drone tests passed");
     return bad != 0;

@@ -44,8 +44,8 @@ static int hold_test(void)
     on(60); off(60);
     bad += check("HOLD off: a note ends with its key, as before", !gate(t, 60));
     t->p[P_AHOLD] = 1; events_block(CTL);
-    on(60); on(64); off(60); off(64); on(67); off(67);
-    bad += check("two keys let go, then a third: all three sound", gate(t, 60) && gate(t, 64) && gate(t, 67));
+    on(60); on(64); off(60); on(67); off(64); off(67);
+    bad += check("keys that overlap: all three sound", gate(t, 60) && gate(t, 64) && gate(t, 67));
     t->p[P_AHOLD] = 0; events_block(CTL);
     bad += check("HOLD off lets go of everything held", !gate(t, 67) && !gate(t, 71));
     on(60); t->p[P_AHOLD] = 1; events_block(CTL); t->p[P_AHOLD] = 0; events_block(CTL);
@@ -59,14 +59,7 @@ static int switch_test(void)
 {
     int bad = 0; lt_test_reset(); track_t *t = &trk[0];
     t->p[P_AMODE] = 0; t->p[P_AHOLD] = 1; events_block(CTL);
-    on(60); off(60); on(64); off(64);
-    bad += check("each key starts its drone", gate(t, 60) && gate(t, 64));
-    on(60);
-    bad += check("the same key again ends that drone alone", !gate(t, 60) && gate(t, 64));
-    off(60);
-    bad += check("  its key-up starts nothing and holds nothing", !gate(t, 60) && gate(t, 64));
-    on(60); off(60);
-    bad += check("  the third press starts it again", gate(t, 60) && gate(t, 64));
+    on(60); on(64); off(60); off(64);
     t->p[P_AMODE] = 1; events_block(CTL);
     bad += check("the arpeggiator on lets go of the latch", !gate(t, 60) && !gate(t, 64));
     t->p[P_AMODE] = 0; events_block(CTL);
@@ -142,6 +135,44 @@ static int hang_test(void)
     return check("200000 random keys, MIDI notes, HOLD, REPLACE / ADD and MODE changes: nothing hangs", !hung);
 }
 
+/* a chord of the keys holds until the next */
+static int chord_mode_test(void)
+{
+    int bad = 0, m; track_t *t = &trk[0]; uint32_t i, n;
+    for (m = 0; m < 2; m++) {
+        lt_test_reset();
+        t->p[P_VOICE] = m ? V_MONO : V_POLY;
+        t->p[P_AMODE] = 0; t->p[P_AHOLD] = 1; events_block(CTL);
+        printf("CHORD, %s\n", m ? "MONO" : "POLY");
+        on(48); on(52); on(55); off(52); off(48); off(55);
+        bad += check("a chord let go holds", gate(t, 48) && gate(t, 52) && gate(t, 55));
+        q(0x90, 72, 100);
+        bad += check("the melody plays over it", gate(t, 48) && gate(t, 52) && gate(t, 55) && gate(t, 72));
+        on(53);
+        bad += check("the next chord's first key lets go of it, not of the melody", !gate(t, 48) && !gate(t, 52) && !gate(t, 55) && gate(t, 53) && gate(t, 72));
+        on(57); on(60); off(53); off(57); off(60); q(0x80, 72, 0);
+        bad += check("  its other keys join, and it holds", gate(t, 53) && gate(t, 57) && gate(t, 60) && !gate(t, 72));
+        on(53); on(56); on(60); off(60); off(56); off(53);
+        for (i = n = 0; i < NVOICE; i++) n += t->v[i].active && t->v[i].gate;
+        bad += check("a chord sharing notes with the last: just its three notes", n == 3 && gate(t, 53) && gate(t, 56) && gate(t, 60));
+        on(48); off(48);
+        bad += check("a single key replaces it too", gate(t, 48) && !gate(t, 53) && !gate(t, 56) && !gate(t, 60));
+        on(48); off(48);
+        bad += check("  and again: it still sounds (no switch)", gate(t, 48));
+        on(50); q(0xB0, 123, 0); off(50); on(52); off(52); on(55); off(55);
+        bad += check("a panic with a key down: the next chords still replace", !gate(t, 50) && !gate(t, 52) && gate(t, 55));
+        t->p[P_AHOLD] = 0; events_block(CTL);
+        bad += check("HOLD off ends everything", !gate(t, 55) && !gate(t, 57));
+    }
+    lt_test_reset(); t->p[P_AMODE] = 0; t->p[P_AHOLD] = 1; events_block(CTL);
+    fm1_in.notes = 1u << 7 | 1u << 11 | 1u << 14; events_block(CTL); fm1_in.notes = 0; events_block(CTL);
+    bad += check("the real keys, all in one block: three held, MIDI OUT's note-offs wait", gate(t, kb_chord[7][0]) && gate(t, kb_chord[11][0]) && gate(t, kb_chord[14][0]) && lt_get(lt_out[0], kb_chord[7][0]));
+    fm1_in.notes = 1u << 5; events_block(CTL);
+    bad += check("  the next key: they end, none is owed", gate(t, kb_chord[5][0]) && !gate(t, kb_chord[7][0]) && !gate(t, kb_chord[14][0]) && !lt_get(lt_out[0], kb_chord[7][0]));
+    fm1_in.notes = 0; events_block(CTL);
+    return bad;
+}
+
 static int arp_add_test(void)
 {
     int bad = 0; lt_test_reset(); track_t *t = &trk[0];
@@ -176,7 +207,7 @@ static int keys_test(void)
 
 int main(void)
 {
-    int bad = hold_test() + switch_test() + midi_test() + hang_test() + arp_add_test() + keys_test();
+    int bad = hold_test() + switch_test() + chord_mode_test() + midi_test() + hang_test() + arp_add_test() + keys_test();
     printf("%s\n", bad ? "HOLD LATCH TEST FAILED" : "HOLD latch tests passed");
     return bad != 0;
 }

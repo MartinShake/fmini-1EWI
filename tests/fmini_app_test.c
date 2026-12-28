@@ -658,27 +658,36 @@ int main(int argc, char **argv)
                 if (dr_mix[1] != 100) { printf("drone mixer: past 100: %d\n", dr_mix[1]); return 1; }
                 fturn(EN_SELECT, -1); fturn(EN_ALGO, -1);
                 if (dr_mix[0] != 75) { printf("drone mixer: SELECT, ALGORITHM: %d\n", dr_mix[0]); return 1; }
+                sg = fa_signature();
+                fturn(EN_K1 + 2, 8); fturn(EN_K1 + 3, 2);
+                if (dr_mot[0] != 40 || dr_mot[1] != 25 || dr_mix[0] != 75 || dr_mix[1] != 100) { printf("drone mixer: KNOB 3 / 4: %d %d\n", dr_mot[0], dr_mot[1]); return 1; }
+                if (fa_signature() == sg) { printf("drone mixer: KNOB 3 / 4 do not redraw\n"); return 1; }
+                fturn(EN_SELECT, -1); fturn(EN_ALGO, 1);
+                if (dr_mot[0] != 45 || fa_dm_row != 2u) { printf("drone mixer: SELECT to MOTION: %d row %d\n", dr_mot[0], fa_dm_row); return 1; }
+                ui.force = 1; fa_draw(); dump(dir, 196);
                 fpress(B_ARP); fframes(64);
                 if (fa_ar || trk[0].p[P_AMODE] || !trk[0].p[P_AHOLD]) { printf("drone mixer: ARP closes it\n"); return 1; }
-                dr_mix[0] = 1; dr_mix[1] = 1; fa_cfg_load();
+                dr_mix[0] = 1; dr_mix[1] = 1; dr_mot[0] = dr_mot[1] = 1; fa_cfg_load();
+                if (dr_mot[0] != 45 || dr_mot[1] != 25) { printf("drone mixer: MOTION, SPEED not kept: %d %d\n", dr_mot[0], dr_mot[1]); return 1; }
                 if (dr_mix[0] != 75 || dr_mix[1] != 100) { printf("drone mixer: not kept: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
-                *fa_cfg_byte(26u + FA_NCC) = 0; *fa_cfg_byte(27u + FA_NCC) = 0xFF; fa_cfg_load();
+                *fa_cfg_byte(26u + FA_NCC) = 0; *fa_cfg_byte(27u + FA_NCC) = 0xFF; *fa_cfg_byte(28u + FA_NCC) = 0xFF; *fa_cfg_byte(29u + FA_NCC) = 0; fa_cfg_load();
+                if (dr_mot[0] || dr_mot[1] != DR_SPEED0) { printf("drone mixer: an older setting: MOTION %d SPEED %d\n", dr_mot[0], dr_mot[1]); return 1; }
                 if (dr_mix[0] != 100 || dr_mix[1] != 70) { printf("drone mixer: an older setting: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
                 fpress(B_ARP); fpress(B_HOME);
                 if (fa_ar || !trk[0].p[P_AHOLD]) { printf("drone mixer: HOME closes it\n"); return 1; }
 #define KEYS_LIT() fa_drone_keys()                       /* (this host has no key matrix: led_put shows nothing) */
-                {   /* the drones' keys are lit: on, off alone, where they are after OCT, all dark with HOLD off */
+                {   /* the drones' keys are lit: a chord, the one that replaces it, where they are after OCT, all dark with HOLD off */
                     track_t *t = &trk[0];
                     int8_t oct = song.octave;
                     uint32_t a = kb_map(t, 5), b = kb_map(t, 14);
                     if (KEYS_LIT()) { printf("drone keys: lit before any %x\n", KEYS_LIT()); return 1; }
-                    input_on(t, a, 100); input_off(t, a); input_on(t, b, 100); input_off(t, b);
+                    input_on(t, a, 100); input_on(t, b, 100); input_off(t, a); input_off(t, b);
                     if (KEYS_LIT() != (1u << 5 | 1u << 14)) { printf("drone keys: two lit: %x\n", KEYS_LIT()); return 1; }
                     song.octave = (int8_t)(oct + 1);
                     if (KEYS_LIT() != 1u << 2) { printf("drone keys: an octave up: %x\n", KEYS_LIT()); return 1; }
                     song.octave = oct;
-                    input_on(t, a, 100); input_off(t, a);
-                    if (KEYS_LIT() != 1u << 14) { printf("drone keys: one ended: %x\n", KEYS_LIT()); return 1; }
+                    input_on(t, b, 100); input_off(t, b);
+                    if (KEYS_LIT() != 1u << 14) { printf("drone keys: replaced: %x\n", KEYS_LIT()); return 1; }
                     fhold(B_ARP); events_block(CTL);
                     if (KEYS_LIT()) { printf("drone keys: HOLD off: %x\n", KEYS_LIT()); return 1; }
                     fhold(B_ARP); events_block(CTL);
@@ -712,8 +721,9 @@ int main(int argc, char **argv)
                             input_on(&trk[0], n, 100); events_block(CTL); input_off(&trk[0], n); events_block(CTL);
                             dk = fa_drone_keys(); sk = fa_sound_keys();
                             if (dk != 1u << 7 || sk != 1u << 7) { printf("lights: transpose %d: drone %x, sounding %x\n", TR[q], (unsigned)dk, (unsigned)sk); return 1; }
-                            input_on(&trk[0], n, 100); events_block(CTL); input_off(&trk[0], n); events_block(CTL);
+                            trk[0].p[P_AHOLD] = 0; events_block(CTL);
                             if (fa_drone_keys() | fa_sound_keys()) { printf("lights: the drone ended, its key stays lit\n"); return 1; }
+                            trk[0].p[P_AHOLD] = 1; events_block(CTL);
                             lt_midi = 1; input_on(&trk[0], n, 100); lt_midi = 0; events_block(CTL);
                             if (fa_sound_keys() != 1u << 7 || fa_drone_keys()) { printf("lights: transpose %d: MIDI note %x\n", TR[q], (unsigned)fa_sound_keys()); return 1; }
                             lt_midi = 1; input_off(&trk[0], n); lt_midi = 0; events_block(CTL);
