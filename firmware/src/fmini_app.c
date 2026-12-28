@@ -1130,7 +1130,9 @@ static uint32_t fa_sound_keys(void)
  * kept in the flash settings record (favorites.factory rows 7 to 9: no engine of this firmware uses them).
  * MIDI CLOCK (OFF by default: the internal clock, or USB / TRS) makes the ARP and the SEQ follow that input's MIDI clock. */
 #define FA_NPG 47u                                        /* the controls of the seven screens (FMG_PAGE: 8+8+9+6+4+4+8; CTRL's VOICES has no CC) */
-#define FA_NCC (FA_NPG + FA_AR_N)                         /* .. and the ARP pop-up's six lines */
+#define FA_NCC (FA_NPG + FA_AR_N)                         /* .. and the ARP pop-up's six lines (the settings' bytes count from here: keep) */
+#define FA_NDM 5u                                         /* .. and the DRONE MIXER's: LEAD DRONE MOTION SPEED, BALANCE (EWI.5) */
+#define FA_NCTL (FA_NCC + FA_NDM)                         /* all the lines of the MIDI CC list */
 static uint8_t fa_gl;                                     /* 0 closed, 1 the list, 2 MIDI CC, 3 ABOUT */
 #if BOARD_SMK37
 #define FA_GL_N 8u                                        /* GLOBAL's rows: the SMK-37 has PEDAL POLARITY (4) before FACTORY RESET */
@@ -1169,14 +1171,14 @@ static const char *const FA_OUT[3] = {"ALL", "USB", "TRS"};   /* MIDI OUT: smk_m
 #define FA_MS_MON 4u
 #endif
 static uint8_t fa_cc_i;                                   /* the control highlighted in MIDI CC */
-static uint8_t fa_cc[FA_NCC];                             /* its CC, 0 = none */
+static uint8_t fa_cc[FA_NCTL];                            /* its CC, 0 = none */
 static uint8_t fa_cfg_dirty;
 static const char *const FA_SRC[3] = {"USB", "MIDI", "ALL"};       /* fm_midi_src 0, 1, 3 (2 was Bluetooth: gone) */
 static const char *const FA_BEND[4] = {"+/-2", "+/-12", "+2/-12", "+2/-24"};
-static const char *const FA_PG_TAG[8] = {"CTRL", "OSC", "MIX", "FILT", "F.ENV", "A.ENV", "FX", "ARP"};
+static const char *const FA_PG_TAG[9] = {"CTRL", "OSC", "MIX", "FILT", "F.ENV", "A.ENV", "FX", "ARP", "DRONE"};
 /* the CC each control answers to out of the box: the usual ones where there is one (5 glide time, 7 volume, 71 emphasis,
  * 73 attack, 74 cutoff, 75 decay, 91 / 93 / 94 sends), the free ones in order for the rest */
-static const uint8_t FA_CC0[FA_NCC] = {
+static const uint8_t FA_CC0[FA_NCTL] = {
     20, 5, 21, 22, 23, 24, 25, 26,                        /* CTRL: TUNE GLIDE MOD MIX LFO RATE, MOD OSC MOD FLT GLIDE LFO SQR */
     27, 28, 29, 30, 31, 33, 34, 62,                       /* OSC: ranges, DETUNE 2, waves, DETUNE 3 */
     35, 36, 37, 39, 40, 41, 42, 43, 63,                   /* MIX: levels, NOISE, switches, the noise colour (PINK / WHITE; 63 is free) */
@@ -1185,12 +1187,15 @@ static const uint8_t FA_CC0[FA_NCC] = {
     73, 75, 50, 7,                                        /* A.ENV: ATTACK DECAY SUSTAIN LEVEL */
     91, 94, 93, 51, 52, 53, 54, 55,                       /* FX: REVERB DELAY CHORUS DRIVE, switches */
     56, 57, 58, 59, 60, 61,                               /* ARP: MODE RATE OCTAVES GATE HOLD TEMPO */
+    102, 103, 104, 105, 106,                              /* DRONE: LEAD DRONE MOTION SPEED BALANCE: no meaning in MIDI, free */
 };
 static int fa_cc_valid(uint32_t cc) { return cc == 0u || ml_free_cc(cc); }
 
 /* the FX pop-ups' other globals (the settings still keep their bytes; a factory patch, a saved one and the autosave set them) */
 static const uint8_t FA_GID2[8] = {G_RTYPE, G_RDAMP, G_DTIME, G_DFDBK, G_ENGGO, G_CDEPTH, G_INFO, G_MIDI};
 static uint8_t *fa_cfg_byte(uint32_t i) { return &favorites.factory[7u + i / 32u][i % 32u]; }
+#define FA_CFG_DM (32u + FA_NCC)                          /* the DRONE MIXER's CCs: five bytes, the first after HOLD's */
+typedef char fa_cfg_room[FA_CFG_DM + FA_NDM <= 96u ? 1 : -1];   /* (rows 7 to 9) */
 static void fa_cfg_defaults(void)                         /* GLOBAL's settings as they come (also FACTORY RESET) */
 {
     fm_midi_src = 3;
@@ -1270,6 +1275,17 @@ static void fa_cfg_load(void)
             uint32_t c = *fa_cfg_byte(4u + i);
             fa_cc[i] = (uint8_t)(fa_cc_valid(c) ? c : FA_CC0[i]);
         }
+        for (; i < FA_NCTL; i++) {                          /* the DRONE MIXER's: 0x80 | CC. Settings saved before EWI.5 have none (0 or
+                                                             * erased): the CC it comes with, or OFF when another control has it */
+            uint32_t c = *fa_cfg_byte(FA_CFG_DM + i - FA_NCC), k;
+            if (c >= 0x80u && fa_cc_valid(c & 127u))
+                c &= 127u;
+            else
+                for (c = FA_CC0[i], k = 0; k < i; k++)
+                    if (fa_cc[k] == FA_CC0[i])
+                        c = 0;
+            fa_cc[i] = (uint8_t)c;
+        }
     } else
         fa_cfg_defaults();
 }
@@ -1286,6 +1302,8 @@ static void fa_cfg_save(void)
     *fa_cfg_byte(3) = fm_midi_ch;
     for (i = 0; i < FA_NCC; i++)
         *fa_cfg_byte(4u + i) = fa_cc[i];
+    for (; i < FA_NCTL; i++)
+        *fa_cfg_byte(FA_CFG_DM + i - FA_NCC) = (uint8_t)(0x80u | fa_cc[i]);
     *fa_cfg_byte(4u + FA_NCC) = fm_bend_mode;
     *fa_cfg_byte(23u + FA_NCC) = (uint8_t)(0xD0u | (fm_vel_sens & 1u));
     *fa_cfg_byte(25u + FA_NCC) = (uint8_t)(0x4A + fm_breath_curve);
@@ -1350,6 +1368,12 @@ static void fa_ctl_name(uint32_t n, const char **tag, char *name)
 {
     uint32_t pg, i;
     const char *lb;
+    if (n >= FA_NCC) {
+        static const char *const DM[FA_NDM] = {"LEAD", "DRONE", "MOTION", "SPEED", "BALANCE"};
+        *tag = FA_PG_TAG[8];
+        str_cpy(name, DM[(n - FA_NCC) % FA_NDM], 16);
+        return;
+    }
     if (n >= FA_NPG) {
         *tag = FA_PG_TAG[7];
         str_cpy(name, FA_AR_LB[n - FA_NPG], 16);
@@ -1375,11 +1399,29 @@ static void fa_ctl_name(uint32_t n, const char **tag, char *name)
 }
 
 /* a CC value v (0..127) for control n */
+/* the DRONE MIXER by CC (EWI.5): 0 LEAD, 1 DRONE, 2 MOTION, 3 SPEED: 0 .. 127 -> 0 .. 100 % in the panel's steps of 5;
+ * 4 BALANCE sets LEAD and DRONE both: 0 the drone alone, 64 both at 100 %, 127 the lead alone (one side at a time goes down).
+ * Kept with GLOBAL's settings, as the panel's knobs: written the next time those are, never while a CC moves */
+static void fa_dm_cc(uint32_t k, uint32_t v)
+{
+    v &= 127u;
+    if (k < 4u)
+        *fa_dm_val(k) = (uint8_t)((v * 20u + 63u) / 127u * 5u);
+    else {
+        dr_mix[0] = (uint8_t)(v < 64u ? (v * 20u + 32u) / 64u * 5u : 100u);
+        dr_mix[1] = (uint8_t)(v > 64u ? ((127u - v) * 20u + 31u) / 63u * 5u : 100u);
+    }
+    fa_cfg_dirty = 1;
+}
 static void fa_ctl_apply(uint32_t n, uint32_t v)
 {
     uint32_t pg, i;
     const fmgf_t *f;
     track_t *t = TSEL;
+    if (n >= FA_NCC) {
+        fa_dm_cc(n - FA_NCC, v);
+        return;
+    }
     if (n >= FA_NPG) {
         n -= FA_NPG;
         if (n < 5u)
@@ -1452,7 +1494,7 @@ static void fa_cc_poll(void)
                 uint32_t cc = w * 32u + b, n, v = fm_cc_rx[cc];
                 if (fa_gl == 2u) {                         /* the list: no control moves; MIDI LEARN: the CC is the highlighted line's */
                     if (ml_free_cc(cc)) {
-                        for (n = 0; n < FA_NCC; n++)       /* (a CC has one control: the line that had it is OFF) */
+                        for (n = 0; n < FA_NCTL; n++)       /* (a CC has one control: the line that had it is OFF) */
                             if (fa_cc[n] == cc)
                                 fa_cc[n] = 0;
                         fa_cc[fa_cc_i] = (uint8_t)cc;
@@ -1460,7 +1502,7 @@ static void fa_cc_poll(void)
                     }
                     continue;
                 }
-                for (n = 0; n < FA_NCC; n++)
+                for (n = 0; n < FA_NCTL; n++)
                     if (fa_cc[n] == cc) {
                         fmg_force_page = (int8_t)fa_page;
                         fa_ctl_apply(n, v);
@@ -1754,8 +1796,8 @@ static void fa_gl_dialog(void)
         fa_ctext(120, 199, &AF_S, FA_SEL "  " FA_ALG "  " FA_GLO "=BACK", FA_MU);
     } else {                                              /* MIDI CC: a window of six lines on the list, a scroll bar */
         uint32_t top = fa_cc_i < 3u ? 0u : fa_cc_i - 3u, k;
-        if (top + 6u > FA_NCC)
-            top = FA_NCC - 6u;
+        if (top + 6u > FA_NCTL)
+            top = FA_NCTL - 6u;
 #if BOARD_SMK37
         fa_frame("MIDI IN CC");
 #else
@@ -1780,10 +1822,10 @@ static void fa_gl_dialog(void)
         }
         {   /* the scroll bar: the track of the list, the thumb the six lines in view */
             const int32_t ty = 54, th = 130;
-            int32_t thumb = (int32_t)(6u * (uint32_t)th / FA_NCC), at;
+            int32_t thumb = (int32_t)(6u * (uint32_t)th / FA_NCTL), at;
             if (thumb < 12)
                 thumb = 12;
-            at = (FA_NCC > 6u) ? (int32_t)top * (th - thumb) / (int32_t)(FA_NCC - 6u) : 0;
+            at = (FA_NCTL > 6u) ? (int32_t)top * (th - thumb) / (int32_t)(FA_NCTL - 6u) : 0;
             cv_rect(223, ty, 3, th, FA_RGB(0x2A, 0x25, 0x20));
             cv_rect(223, ty + at, 3, thumb, FA_CR);
         }
@@ -2051,7 +2093,7 @@ static uint32_t fa_signature(void)
         h = (h ^ midi_mon_seq() ^ fa_mon_off << 16) * 16777619u;
     h = (h ^ fa_gl ^ (uint32_t)fa_gl_row << 3 ^ (uint32_t)fa_cc_i << 6 ^ (uint32_t)fm_midi_src << 12 ^ (uint32_t)fm_bt << 17 ^ (uint32_t)fm_midi_ch << 14 ^ (uint32_t)fm_bend_mode << 19 ^ (uint32_t)fa_fr_yes << 24 ^ (uint32_t)fm_vel_sens << 25 ^ (uint32_t)(fm_breath_curve + 10) << 26) * 16777619u;
     h = (h ^ (uint32_t)fa_tune_hz << 7 ^ (uint32_t)(glo_transpose + 16) << 24 ^ (uint32_t)glo_note_prio << 29) * 16777619u;   /* TUNING, TRANSPOSE: the list redraws as they change */
-    for (i = 0; i < FA_NCC; i++)
+    for (i = 0; i < FA_NCTL; i++)
         h = (h ^ fa_cc[i]) * 16777619u;
     h = (h ^ fa_tp ^ (uint32_t)fa_clk << 1) * 16777619u;
 #if BOARD_SMK37
@@ -2274,7 +2316,7 @@ static void fa_splash(void)                              /* the picture (assets/
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
         cv_rect(0, 206, 240, 34, 0);                      /* the wind synth version: breath control (breath.h), drones (seq.c) */
         cv_text_on(120 - text_w(&AF_M, "WIND SYNTH EDITION") / 2, 206, &AF_M, "WIND SYNTH EDITION", FA_OR, 0);
-        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.1") / 2, 224, &AF_S, FMINI_VERSION " EWI.1", FA_CR, 0);
+        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.6") / 2, 224, &AF_S, FMINI_VERSION " EWI.6", FA_CR, 0);
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }
@@ -3195,7 +3237,7 @@ static void fa_input(void)
             }
         } else if (fa_gl == 2u) {
             if ((s = panel_enc(EN_SELECT)) != 0)
-                fa_cc_i = (uint8_t)((fa_cc_i + FA_NCC + (s > 0 ? 1u : FA_NCC - 1u)) % FA_NCC);
+                fa_cc_i = (uint8_t)((fa_cc_i + FA_NCTL + (s > 0 ? 1u : FA_NCTL - 1u)) % FA_NCTL);
             if ((s = panel_enc(EN_ALGO)) != 0) {
                 int32_t c = fa_cc[fa_cc_i], n;
                 for (n = 0; n < 121; n++) {                /* the next valid CC, round through 0 = none */

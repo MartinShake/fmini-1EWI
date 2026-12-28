@@ -181,7 +181,7 @@ static uint8_t dr_src;                                  /* the voice starting no
 /* DRONE MIXER (fmini_app.c), 0 .. 100 %: the drones' level, always; the lead's (every other voice) only while HOLD makes
  * drones, so the instrument is as it was without them. 100: untouched. A square law, 50 % is -12 dB */
 #define DR_LEAD0 100u
-#define DR_DRONE0 70u
+#define DR_DRONE0 35u
 static volatile uint8_t dr_mix[2] = {DR_LEAD0, DR_DRONE0};   /* the lead, the drone */
 static int32_t dr_cut[NTRK][2];                         /* smoothed: how far below full, Q15 << 8 */
 static int32_t dr_level(uint32_t ti, uint32_t k, uint32_t on)   /* once a block and part -> how far below full, Q15 */

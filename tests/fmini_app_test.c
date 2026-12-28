@@ -672,7 +672,7 @@ int main(int argc, char **argv)
                 if (dr_mix[0] != 75 || dr_mix[1] != 100) { printf("drone mixer: not kept: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
                 *fa_cfg_byte(26u + FA_NCC) = 0; *fa_cfg_byte(27u + FA_NCC) = 0xFF; *fa_cfg_byte(28u + FA_NCC) = 0xFF; *fa_cfg_byte(29u + FA_NCC) = 0; fa_cfg_load();
                 if (dr_mot[0] || dr_mot[1] != DR_SPEED0) { printf("drone mixer: an older setting: MOTION %d SPEED %d\n", dr_mot[0], dr_mot[1]); return 1; }
-                if (dr_mix[0] != 100 || dr_mix[1] != 70) { printf("drone mixer: an older setting: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
+                if (dr_mix[0] != 100 || dr_mix[1] != DR_DRONE0) { printf("drone mixer: an older setting: %d %d\n", dr_mix[0], dr_mix[1]); return 1; }
                 fpress(B_ARP); fpress(B_HOME);
                 if (fa_ar || !trk[0].p[P_AHOLD]) { printf("drone mixer: HOME closes it\n"); return 1; }
 #define KEYS_LIT() fa_drone_keys()                       /* (this host has no key matrix: led_put shows nothing) */

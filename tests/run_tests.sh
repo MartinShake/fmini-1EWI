@@ -339,6 +339,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "HOLD without the arpeggiator (the drones): each key a switch, MIDI IN, MIDI OUT, panics, the arpeggiator's HOLD ADD" "$OUT/hold_latch_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/drone_test" tests/drone_test.c -lm
     run "drones under a wind controller: breath, bend and the melody leave them alone, POLY and MONO" "$OUT/drone_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/drone_cc_test" tests/drone_cc_test.c -lm
+    run "the DRONE MIXER by MIDI: LEAD DRONE MOTION SPEED BALANCE on CC 102 .. 106, learned, kept, EWI.1's settings" "$OUT/drone_cc_test"
     $CC -O1 -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/digital_test" tests/digital_test.c -lm
     run "DIGITAL (retired, built here with FELUCCA_FM4=1): operator envelopes/levels" "$OUT/digital_test"
     $CC -O2 -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/fm4_test" tests/fm4_test.c -lm
