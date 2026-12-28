@@ -5,7 +5,7 @@
 **fmini-1EWI turns the M-VAVE FM-1 into a Minimoog-style wind synth.** It adds breath control, playable drones and quick transpose to the FMini-1 firmware, for the Akai EWI USB and other wind controllers. **EWI.0.6 is the first official release, and it is still a beta.**
 
 <p align="center">
-  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download EWI.0.6 (beta)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
+  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download EWI.0.6 (beta)</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
 </p>
 
 > [!WARNING]
