@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://martinshake.github.io/fmini-1EWI/">🎹 Try fmini-1EWI in your browser, with breath control and drones</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a>
+  <a href="docs/fmini-ad.mp4">▶ Watch the video (30 s)</a> · <a href="https://martinshake.github.io/fmini-1EWI/">🎹 Try fmini-1EWI in your browser, with breath control and drones</a> · <a href="https://ruppert.github.io/fmini-1/editor/">🎛 Patch editor</a> · <a href="docs/fmini-1EWI-midi-map-ewi6.pdf">📄 MIDI map (PDF)</a>
 </p>
 
 > [!NOTE]
@@ -49,6 +49,8 @@ Hold a drone on the FM-1's own keys and play the melody over it with a wind cont
 | 104 | MOTION | OFF, then 5 to 100% |
 | 105 | SPEED | 0 to 100% |
 | 106 | BALANCE | 0 is the drone only, 64 both at full, 127 the lead only. About 105 is the 35/100 starting mix |
+
+📄 **[MIDI map for EWI.6 (PDF)](docs/fmini-1EWI-midi-map-ewi6.pdf)**: every MIDI control the FM-1 answers to, with its number and values, and how to match them to your controller.
 
 **Drone motion:** KNOB 3 (**MOTION**) opens and closes the drones' filter by itself, from OFF up to two octaves either way. KNOB 4 (**SPEED**) goes from one sweep in 20 seconds to three a second. Each note moves a little out of step with the others, and the melody is left alone. Try MOTION at 75% and SPEED at 15% on patch 006.
 
