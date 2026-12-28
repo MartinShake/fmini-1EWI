@@ -128,7 +128,7 @@ To connect an Akai EWI USB to an M-VAVE FM-1, you will need a USB MIDI host, as 
 Connect the EWI USB to the host, then connect its MIDI output to the FM-1 using the appropriate MIDI connection. The host provides the USB connectivity and power required by the EWI, allowing you to use it as a wind controller to play the FM-1's synthesiser sounds, with breath and bite control.
 
 - **Cable:** I use a BOSS BMIDI-1-35 (30 cm / 1 ft, 5-pin MIDI to 3.5 mm TRS). The 5-pin end goes into the host's MIDI OUT, and the 3.5 mm end into the FM-1's MIDI IN.
-- **Breath setting:** set the EWI to send breath as **CC2**, or the breath control won't respond.
+- **Breath setting:** the EWI USB sends breath as **CC2** automatically, so there's nothing to set. Other wind controllers may need setting to CC2.
 
 ## 5. Credits
 
