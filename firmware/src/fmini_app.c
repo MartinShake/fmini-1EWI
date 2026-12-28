@@ -1131,7 +1131,7 @@ static uint32_t fa_sound_keys(void)
  * MIDI CLOCK (OFF by default: the internal clock, or USB / TRS) makes the ARP and the SEQ follow that input's MIDI clock. */
 #define FA_NPG 47u                                        /* the controls of the seven screens (FMG_PAGE: 8+8+9+6+4+4+8; CTRL's VOICES has no CC) */
 #define FA_NCC (FA_NPG + FA_AR_N)                         /* .. and the ARP pop-up's six lines (the settings' bytes count from here: keep) */
-#define FA_NDM 5u                                         /* .. and the DRONE MIXER's: LEAD DRONE MOTION SPEED, BALANCE (EWI.5) */
+#define FA_NDM 5u                                         /* .. and the DRONE MIXER's: LEAD DRONE MOTION SPEED, BALANCE */
 #define FA_NCTL (FA_NCC + FA_NDM)                         /* all the lines of the MIDI CC list */
 static uint8_t fa_gl;                                     /* 0 closed, 1 the list, 2 MIDI CC, 3 ABOUT */
 #if BOARD_SMK37
@@ -1275,7 +1275,7 @@ static void fa_cfg_load(void)
             uint32_t c = *fa_cfg_byte(4u + i);
             fa_cc[i] = (uint8_t)(fa_cc_valid(c) ? c : FA_CC0[i]);
         }
-        for (; i < FA_NCTL; i++) {                          /* the DRONE MIXER's: 0x80 | CC. Settings saved before EWI.5 have none (0 or
+        for (; i < FA_NCTL; i++) {                          /* the DRONE MIXER's: 0x80 | CC. Settings saved without them have none (0 or
                                                              * erased): the CC it comes with, or OFF when another control has it */
             uint32_t c = *fa_cfg_byte(FA_CFG_DM + i - FA_NCC), k;
             if (c >= 0x80u && fa_cc_valid(c & 127u))
@@ -1399,7 +1399,7 @@ static void fa_ctl_name(uint32_t n, const char **tag, char *name)
 }
 
 /* a CC value v (0..127) for control n */
-/* the DRONE MIXER by CC (EWI.5): 0 LEAD, 1 DRONE, 2 MOTION, 3 SPEED: 0 .. 127 -> 0 .. 100 % in the panel's steps of 5;
+/* the DRONE MIXER by CC: 0 LEAD, 1 DRONE, 2 MOTION, 3 SPEED: 0 .. 127 -> 0 .. 100 % in the panel's steps of 5;
  * 4 BALANCE sets LEAD and DRONE both: 0 the drone alone, 64 both at 100 %, 127 the lead alone (one side at a time goes down).
  * Kept with GLOBAL's settings, as the panel's knobs: written the next time those are, never while a CC moves */
 static void fa_dm_cc(uint32_t k, uint32_t v)
@@ -2316,7 +2316,7 @@ static void fa_splash(void)                              /* the picture (assets/
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
         cv_rect(0, 206, 240, 34, 0);                      /* the wind synth version: breath control (breath.h), drones (seq.c) */
         cv_text_on(120 - text_w(&AF_M, "WIND SYNTH EDITION") / 2, 206, &AF_M, "WIND SYNTH EDITION", FA_OR, 0);
-        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.6") / 2, 224, &AF_S, FMINI_VERSION " EWI.6", FA_CR, 0);
+        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.0.6") / 2, 224, &AF_S, FMINI_VERSION " EWI.0.6", FA_CR, 0);
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }

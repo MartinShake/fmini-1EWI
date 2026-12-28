@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * The DRONE MIXER by MIDI (EWI.5): LEAD DRONE MOTION SPEED BALANCE answer to CC 102 .. 106 as real messages, in the MIDI CC
- * list as any other control (learned, OFF, kept), and settings saved by EWI.1 load as they were. */
+ * The DRONE MIXER by MIDI: LEAD DRONE MOTION SPEED BALANCE answer to CC 102 .. 106 as real messages, in the MIDI CC
+ * list as any other control (learned, OFF, kept), and settings saved without them load as they were. */
 #define UI_TEST_NO_MAIN 1
 #define FELUCCA_FMINI_ONLY 1
 #include "ui_test.c"
@@ -123,12 +123,12 @@ int main(int argc, char **argv)
     { int a = dr_mix[0], b = dr_mix[1], c = dr_mot[0], d = dr_mot[1]; fa_cfg_defaults(); fa_cfg_load(); say("kept with the settings", mix(a, b, c, d) && b == 25); }
     for (k = 0; k < 96; k++) keep[k] = *fa_cfg_byte(k);
     memcpy(cc53, fa_cc, sizeof cc53);
-    for (v = 0; v < 2; v++) {                            /* settings from EWI.1: 0 or erased where the new five are */
+    for (v = 0; v < 2; v++) {                            /* older settings: 0 or erased where the new five are */
         for (k = 0; k < 96; k++) *fa_cfg_byte(k) = k >= FA_CFG_DM ? (v ? 0xFF : 0) : keep[k];
         fa_cfg_load();
-        say("EWI.1's settings: its 53 CCs as they were, the new ones 102 .. 106", !memcmp(cc53, fa_cc, sizeof cc53) && fa_cc[53] == 102 && fa_cc[54] == 103 && fa_cc[55] == 104 && fa_cc[56] == 105 && fa_cc[57] == 106 && dr_mix[1] == 25);
+        say("older settings: the 53 CCs as they were, the new ones 102 .. 106", !memcmp(cc53, fa_cc, sizeof cc53) && fa_cc[53] == 102 && fa_cc[54] == 103 && fa_cc[55] == 104 && fa_cc[56] == 105 && fa_cc[57] == 106 && dr_mix[1] == 25);
         *fa_cfg_byte(4u + 25u) = 104; fa_cfg_load();     /* CUTOFF had been learned to CC 104 */
-        say("  a CC in use in EWI.1 stays where it was, the new control is OFF", fa_cc[25] == 104 && fa_cc[55] == 0 && fa_cc[53] == 102 && fa_cc[57] == 106);
+        say("  a CC already in use stays where it was, the new control is OFF", fa_cc[25] == 104 && fa_cc[55] == 0 && fa_cc[53] == 102 && fa_cc[57] == 106);
     }
     for (k = 0; k < 96; k++) *fa_cfg_byte(k) = keep[k];
     fa_cfg_load();
