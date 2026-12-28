@@ -92,7 +92,45 @@ Back up your FM-1 first, then flash the file with a tool that takes `.fwsc` pack
 
 Supports the new FM-1 versions (with the UC25HQ80 flash chip).
 
-## 3. Credits
+## 3. Things to Try
+
+Five short recipes for EWI.1. You can try them all in the [browser version](https://martinshake.github.io/fmini-1EWI/) first, without touching your FM-1.
+
+### Make it respond to your breath
+
+1. On the **FILT** page, press **EDIT**.
+2. Turn **SELECT** to the last line, **BREATH CURVE**.
+3. Turn **ALGORITHM** up if you want the sound to open with less breath, or down if you like to blow harder.
+4. Save the patch to keep it.
+
+### Play over your own chords
+
+1. Choose patch **006**.
+2. Hold **ARP** until it blinks.
+3. Play a chord on the FM-1 and let go. It holds.
+4. Play a melody over it on your wind controller.
+5. Lift your fingers, then play another chord. It replaces the first.
+6. Hold **ARP** again to stop.
+
+### Balance the chord and melody
+
+1. With a chord holding, tap **ARP** to open the DRONE MIXER.
+2. Set **KNOB 1** (LEAD) to 100%.
+3. Turn **KNOB 2** (DRONE) down to about 50%, then adjust by ear.
+
+### Make the chord move
+
+1. In the DRONE MIXER, set **KNOB 3** (MOTION) to 75%.
+2. Set **KNOB 4** (SPEED) to 15% for a slow sweep.
+3. Hold a long note over it on your wind controller. Only the chord moves.
+
+### Play like bagpipes
+
+1. Hold **ARP** until it blinks.
+2. Play a low **A** and the **E** above it together, then let go.
+3. Play a tune in A over the top.
+
+## 4. Credits
 
 FMini-1 was made by Guilherme Ruppert. It is inspired and partially based on the [Felucca](https://github.com/hugelton/Felucca) project by Leo Kuroshita (Hügelton Instruments).
 
