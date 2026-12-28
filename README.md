@@ -121,7 +121,13 @@ Five short recipes for EWI.1. You can try them all in the [browser version](http
 2. Play a low **A** and the **E** above it together, then let go.
 3. Play a tune in A over the top.
 
-## 4. Credits
+## 4. Connecting an EWI USB
+
+To connect an Akai EWI USB to an M-VAVE FM-1, you will need a USB MIDI host, as the FM-1 cannot directly act as a USB host for the EWI. There are a few options; I use a CME H4MIDI WC.
+
+Connect the EWI USB to the host, then connect its MIDI output to the FM-1 using the appropriate MIDI connection. The host provides the USB connectivity and power required by the EWI, allowing you to use it as a wind controller to play the FM-1's synthesiser sounds, with breath and bite control.
+
+## 5. Credits
 
 FMini-1 was made by Guilherme Ruppert. It is inspired and partially based on the [Felucca](https://github.com/hugelton/Felucca) project by Leo Kuroshita (Hügelton Instruments).
 
