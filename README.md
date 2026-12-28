@@ -141,8 +141,8 @@ It moves everything, including your wind controller. Set it before you play, bec
 ### Play like bagpipes
 
 1. Hold **ARP** until it blinks.
-2. Play a low **A** and the **E** above it together, then let go.
-3. Play a tune in A over the top.
+2. On the FM-1's keys, play a low **A** and the **E** above it together, then let go.
+3. Play a tune in A over the top on your wind controller.
 
 ### Fade between drone and melody
 
