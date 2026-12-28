@@ -72,17 +72,7 @@ The code is in [`firmware/src/breath.h`](firmware/src/breath.h), its test in [`t
 ## 1. Screenshots
 
 <p align="center">
-  <img src="assets/readme/screen-wind-splash.png" alt="Start-up screen" width="23%">
-  <img src="assets/readme/screen-osc.png" alt="OSC page" width="23%">
-  <img src="assets/readme/screen-mix.png" alt="MIX page" width="23%">
-  <img src="assets/readme/screen-filter.png" alt="FILTER page" width="23%">
-</p>
-
-<p align="center">
-  <img src="assets/readme/screen-fx.png" alt="FX page" width="23%">
-  <img src="assets/readme/screen-preset.png" alt="Preset pop-up, patch 00" width="23%">
-  <img src="assets/readme/screen-arp.png" alt="ARP pop-up" width="23%">
-  <img src="assets/readme/screen-seq.png" alt="SEQ pop-up" width="23%">
+  <img src="assets/readme/screens-ewi1.png" alt="Six screens of EWI.1: the opening screen, a patch, transpose, the arpeggiator, the drone mixer and breath control" width="100%">
 </p>
 
 ## 2. Installation
