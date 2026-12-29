@@ -8,6 +8,8 @@
   <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download EWI.0.8 (beta)</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
 </p>
 
+<p align="center"><b>Latest update: 29 December 2026.</b> EWI.0.8 adds the <a href="#monitor-screen">Monitor screen</a>.</p>
+
 > [!WARNING]
 > **This is beta firmware.** Back up your FM-1 before you install it: see [Install](#install).
 
