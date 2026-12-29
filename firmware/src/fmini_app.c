@@ -862,9 +862,9 @@ static void fa_tr_turn(int32_t s)
     panic_req |= 1u;                                      /* the notes held now sound elsewhere: none may hang */
     fa_cfg_dirty = 1;
 }
+static const char *const FA_NN[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
 static void fa_tr_dialog(void)
 {
-    static const char *const NN[12] = {"C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"};
     const int32_t v = glo_transpose, x = 120 + v * 8;
     char b[24];
     fa_frame("TRANSPOSE");
@@ -872,7 +872,7 @@ static void fa_tr_dialog(void)
     fmt_int(b + (v != 0), v < 0 ? -v : v);
     fa_ctext(120, 74, &AF_L, b, FA_OR);
     str_cpy(b, "C SOUNDS ", sizeof b);
-    str_cpy(b + str_len(b), NN[(uint32_t)(v + 12) % 12u], 4);
+    str_cpy(b + str_len(b), FA_NN[(uint32_t)(v + 12) % 12u], 4);
     fa_ctext(120, 112, &AF_M, b, FA_CR);
     cv_rect(22, 146, 196, 4, FA_LINE);                    /* -12 .. 0 .. +12 */
     cv_rect(119, 140, 2, 16, FA_MU);
@@ -1947,14 +1947,170 @@ static void fa_battery(int32_t xr, int32_t y)
     }
 }
 
-static void fa_scene(void)
+/* ------------------------------------------------------- MONITOR --- */
+/* HOME held 0.5 s: a screen to play by. The patch's name, its BREATH CURVE with a dot where the breath is, the pitch bend
+ * (the ends: the patch's PITCH BEND range), the melody's note as it sounds (TRANSPOSE in it; a drone's never), CC2 as a
+ * number and a bar with a mark at the hardest breath of the last 2 s. It takes the page's place, so the pop-ups open over
+ * it and close back to it; HOME or a page button leaves. The knobs but MASTER and PRESETS do nothing here.
+ * The LCD takes 77 ms for a whole screen: only the parts that moved are sent, 25 times a second at most */
+#define MO_X0 26                                          /* the curve's box: breath 0 .. 127 on MO_X0 .. MO_X0 + MO_W */
+#define MO_W 188
+#define MO_Y0 146
+#define MO_H 76
+#define MO_BAR_X 22                                       /* CC2's bar */
+#define MO_BAR_W 196
+#define MO_PC 140                                         /* the pitch line: its centre and half its length */
+#define MO_PW 66
+#define MO_MS 40u
+static uint8_t fa_mo;                                     /* 1: the MONITOR is the page */
+typedef struct { uint8_t on, cc, peak, note; int8_t bend; } fa_mo_t;   /* note: + 1, 0 none; bend: pixels off the centre */
+static fa_mo_t fa_mo_v, fa_mo_was;                        /* as they are, as the screen shows them */
+static uint32_t fa_mo_pt;                                 /* when the peak was last reached */
+static uint32_t fa_mo_ms;                                 /* the last draw */
+static uint32_t fa_mo_note(void)                          /* the newest held note that is no drone's: + 1, 0 none */
 {
-    uint32_t pg = fa_page, i, cur = fmg_curi(pg), ex = fmg_count(pg) > 4u ? fmg_count(pg) - 4u : 0u;
-    char b[24];
-    if (pg == 0u && ex > 4u)                                 /* CTRL: the fifth is VOICES, drawn apart */
-        ex = 4u;
-    if (pg == 2u && ex > 4u)                                 /* MIXER: the fifth is the noise colour, drawn under NOISE */
-        ex = 4u;
+    const track_t *t = TSEL;
+    uint32_t i, n = 0, age = 0;
+    for (i = 0; i < NVOICE; i++) {
+        const voice_t *v = &t->v[i];
+        if (!v->active || !v->gate || v->stage == 4u || dr_voice[trk_index(t)][i])
+            continue;
+        if (!n || (int32_t)(v->age - age) > 0) {
+            n = (uint32_t)(v->note & 127u) + 1u;
+            age = v->age;
+        }
+    }
+    return n;
+}
+static void fa_mo_read(void)
+{
+    fa_mo_t *m = &fa_mo_v;
+    m->on = br_on;
+    m->cc = br_on ? br_raw : 0;
+    if (m->cc >= m->peak || (uint32_t)(fm1_ms - fa_mo_pt) >= 2000u) {
+        m->peak = m->cc;
+        fa_mo_pt = fm1_ms;
+    }
+    m->note = (uint8_t)fa_mo_note();
+    m->bend = (int8_t)((int32_t)fm_wheel * MO_PW / (fm_wheel < 0 ? 8192 : 8191));
+}
+static int32_t fa_mo_cy(int32_t cc) { return MO_Y0 - (BR_FULL - br_curve((127 - cc) * BR_FULL / 127, fm_breath_curve)) * MO_H / BR_FULL; }
+static int32_t fa_mo_cx(int32_t cc) { return MO_X0 + cc * MO_W / 127; }
+static int fa_mo_in(int32_t y0, int32_t y1) { return y1 + cv_oy > 0 && y0 + cv_oy < (int32_t)cv_h; }   /* rows on the canvas? */
+static void fa_mo_dot(int32_t cx, int32_t cy, int32_t rad, uint16_t c)
+{
+    int32_t y, x;
+    for (y = -rad; y <= rad; y++) {
+        for (x = rad; x * x + y * y > rad * rad + rad / 2; x--)
+            ;
+        cv_rect(cx - x, cy + y, 2 * x + 1, 1, c);
+    }
+}
+/* text that is really orange: the GREY palette (the default) blends every ink to gray (gfx.c ramp). The ink is one step
+ * off FA_OR, so its ramp has its own place in the cache */
+static void fa_otext(int32_t x, int32_t ytop, const aafont_t *f, const char *s)
+{
+    const uint8_t mono = ux.mono;
+    ux.mono = 0;
+    fa_ltext(x, ytop, f, s, FA_OR ^ 1u);
+    ux.mono = mono;
+}
+static void fa_mo_draw(void)
+{
+    const fa_mo_t *m = &fa_mo_v;
+    char b[16], nm[16];
+    int32_t x, y, w, last;
+    if (fa_mo_in(0, 62)) {                                /* the number, TRANSPOSE when it is not 0, the name */
+        fa_preset_label(b, nm);
+        fa_otext(20, 9, &AF_S, b);
+        fa_rtext(220, 9, &AF_S, "MONITOR", FA_MU);
+        if (glo_transpose) {
+            str_cpy(b, "TR +", sizeof b);
+            b[3] = glo_transpose < 0 ? '-' : '+';
+            fmt_int(b + 4, glo_transpose < 0 ? -glo_transpose : glo_transpose);
+            cv_rect(88, 4, 56, 18, FA_OR);
+            cv_text_on(116 - text_w(&AF_S, b) / 2, 5, &AF_S, b, FA_RGB(0x1A, 0x0F, 0x06), FA_OR);
+        }
+        fa_ctext(120, 34, text_w(&AF_L, nm) > 212 ? &AF_N : &AF_L, nm, FA_CR);
+    }
+    if (fa_mo_in(64, 154)) {                              /* the curve, breath to the right, sound up */
+        cv_rect(MO_X0 - 4, 65, MO_W + 9, 1, FA_LINE);
+        cv_rect(MO_X0 - 4, 151, MO_W + 9, 1, FA_LINE);
+        cv_rect(MO_X0 - 4, 65, 1, 87, FA_LINE);
+        cv_rect(MO_X0 + MO_W + 4, 65, 1, 87, FA_LINE);
+        x = fa_mo_cx(m->cc);
+        if (m->on)
+            cv_rect(x, fa_mo_cy(m->cc), 1, 150 - fa_mo_cy(m->cc), FA_MU);
+        str_cpy(b, "CURVE ", sizeof b);
+        if (fm_breath_curve > 0)
+            str_cpy(b + 6, "+", 2);
+        fmt_int(b + str_len(b), fm_breath_curve);
+        w = text_w(&AF_S, b);
+        cv_rect(MO_X0 + MO_W - w - 3, 133, w + 5, 16, fa_bg(138));
+        fa_rtext(MO_X0 + MO_W, 137, &AF_S, b, FA_MU);
+        last = MO_Y0;
+        for (x = 0; x <= MO_W; x++) {
+            y = MO_Y0 - (BR_FULL - br_curve((MO_W - x) * BR_FULL / MO_W, fm_breath_curve)) * MO_H / BR_FULL;
+            cv_rect(MO_X0 + x, y - 1, 1, last - y + 3, m->on ? FA_OR : fa_mix(FA_OR, fa_bg(110), 150u));
+            last = y;
+        }
+        if (m->on)
+            fa_mo_dot(fa_mo_cx(m->cc), fa_mo_cy(m->cc), 6, FA_CR);
+        else {
+            w = text_w(&AF_M, "NO BREATH YET") + 24;
+            cv_rect(120 - w / 2, 91, w, 32, FA_OR);
+            cv_rect(122 - w / 2, 93, w - 4, 28, fa_bg(100));
+            fa_ctext(120, 107 - fa_cap_h(&AF_M) / 2, &AF_M, "NO BREATH YET", FA_CR);
+        }
+    }
+    if (fa_mo_in(154, 172)) {                             /* the pitch bend */
+        fa_ltext(22, 159, &AF_S, "PITCH", FA_MU);
+        fa_ltext(64, 159, &AF_S, "b", FA_MU);
+        fa_rtext(219, 159, &AF_S, "#", FA_MU);
+        cv_rect(MO_PC - MO_PW, 162, 2 * MO_PW + 1, 3, FA_LINE);
+        if (m->note) {
+            x = MO_PC + m->bend;
+            cv_rect(x < MO_PC ? x : MO_PC, 162, (x < MO_PC ? MO_PC - x : x - MO_PC) + 1, 3, FA_OR);
+        }
+        cv_rect(MO_PC, 157, 1, 13, m->note ? FA_CR : FA_MU);
+        if (m->note)
+            fa_mo_dot(MO_PC + m->bend, 163, 5, FA_OR);
+    }
+    if (fa_mo_in(172, 200)) {                             /* the note, CC2 */
+        fa_ltext(22, 182, &AF_S, "NOTE", FA_MU);
+        if (m->note) {                                    /* (AF_L has no small b: the flat is AF_N's) */
+            const char *n = FA_NN[(m->note - 1u) % 12u];
+            b[0] = n[0];
+            b[1] = 0;
+            x = 58;
+            fa_otext(x, 176, &AF_L, b);
+            x += text_w(&AF_L, b) + 1;
+            if (n[1]) {
+                fa_otext(x, 176, &AF_N, "b");
+                x += text_w(&AF_N, "b") + 1;
+            }
+            fmt_int(b, (int32_t)((m->note - 1u) / 12u) - 1);
+            fa_otext(x, 176, &AF_L, b);
+        } else
+            fa_ltext(58, 176, &AF_L, "--", FA_MU);
+        fa_rtext(158, 182, &AF_S, "CC2", FA_MU);
+        fmt_int(b, m->cc);
+        fa_rtext(218, 176, &AF_L, m->on ? b : "--", m->on ? FA_CR : FA_MU);
+    }
+    if (fa_mo_in(200, 220)) {                             /* CC2's bar, the hardest breath */
+        cv_rect(MO_BAR_X, 204, MO_BAR_W, 11, FA_LINE);
+        if (m->on) {
+            cv_rect(MO_BAR_X, 204, m->cc * MO_BAR_W / 127, 11, FA_OR);
+            x = MO_BAR_X + m->peak * MO_BAR_W / 127;
+            cv_rect(x - 2, 201, 2, 17, FA_CR);
+        }
+    }
+    if (fa_mo_in(220, 240))
+        fa_ctext(120, 225, &AF_S, "HOME=CLOSE", FA_MU);
+}
+static void fa_back(void)                                /* the panel and its wood sides */
+{
+    uint32_t i;
     int32_t x;
     cv_rect(8, 0, 224, 240, fa_bg(0));                       /* the panel: the gradient in 20 bands */
     for (i = 0; i < 20u; i++)
@@ -1971,6 +2127,15 @@ static void fa_scene(void)
         cv_rect(0, (int32_t)i + 3, 8, 1, FA_RGB(0x42, 0x20, 0x0D));
         cv_rect(232, (int32_t)i + 3, 8, 1, FA_RGB(0x42, 0x20, 0x0D));
     }
+}
+static void fa_face(void)                                /* the page: the header, its controls, the foot */
+{
+    uint32_t pg = fa_page, i, cur = fmg_curi(pg), ex = fmg_count(pg) > 4u ? fmg_count(pg) - 4u : 0u;
+    char b[24];
+    if (pg == 0u && ex > 4u)                                 /* CTRL: the fifth is VOICES, drawn apart */
+        ex = 4u;
+    if (pg == 2u && ex > 4u)                                 /* MIXER: the fifth is the noise colour, drawn under NOISE */
+        ex = 4u;
     cv_rect(8, 0, 224, 22, FA_RGB(0x0E, 0x0D, 0x0C));        /* the header: the name and the seven tabs */
     if (glo_transpose) {                                 /* TRANSPOSE is not 0: "TR -2" in the logo's place, on every page */
         str_cpy(b, "TR +", sizeof b);
@@ -2033,6 +2198,14 @@ static void fa_scene(void)
         fa_ltext(14 + w + 6, 214, &AF_N, nm, FA_CR);
         fa_battery(226, 227);
     }
+}
+static void fa_scene(void)
+{
+    fa_back();
+    if (fa_mo)
+        fa_mo_draw();
+    else
+        fa_face();
     if (fb_rs_state() == FB_RS_ASK || fb_rs == FB_RS_OK)
         fa_restore_dialog();                              /* the restore question / its progress: over everything */
     else if (fa_gl == 6u)
@@ -2067,7 +2240,7 @@ static void fa_scene(void)
         return;                                          /* the restore question is up: no other pop-up over it */
     if (fa_tp)
         fa_tp_draw();
-    if (fa_pp_on())
+    if (fa_pp_on() && !fa_mo)                            /* (the MONITOR has the name on it) */
         fa_pp_draw();
     if (fa_cpu_on())
         fa_cpu_draw();
@@ -2268,18 +2441,79 @@ static void fa_mv_draw(void)
 }
 #endif
 
+/* something lies over the page (fa_scene): the MONITOR waits under it */
+static int fa_over(void)
+{
+    return fb_rs_state() == FB_RS_ASK || fb_rs == FB_RS_OK || fa_gl || fa_sc || fa_sq || fa_ar || fa_sv || fmg_fx || fa_msg_on() || fa_tp ||
+           fa_cpu_on();
+}
+/* the MONITOR's columns x .. x + w - 1 of rows y .. y + h - 1 alone */
+static void fa_mo_part(int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    int32_t r, c;
+    cv_begin(240, (uint32_t)h, FA_RGB(0x17, 0x15, 0x13));
+    cv_oy = -y;
+    fa_back();
+    fa_mo_draw();
+    cv_oy = 0;
+    for (r = 0; r < h; r++)                              /* the canvas is 240 wide: its columns together, in place */
+        for (c = 0; c < w; c++)
+            cv_px[r * w + c] = cv_px[r * 240 + x + c];
+    lcd_blit((uint32_t)x, (uint32_t)y, (uint32_t)w, (uint32_t)h, cv_px);
+}
+static void fa_mo_live(void)                             /* what moved since the last draw */
+{
+    const fa_mo_t o = fa_mo_was, *m = &fa_mo_v;
+    int32_t a, z;
+    if (!memcmp(&o, m, sizeof o) || (uint32_t)(fm1_ms - fa_mo_ms) < MO_MS || fa_over())
+        return;
+    fa_mo_ms = fm1_ms;
+    if (o.cc != m->cc) {                                  /* the dot, from where it was to where it is; the number */
+        a = fa_mo_cx(o.cc < m->cc ? o.cc : m->cc) - 6;
+        z = fa_mo_cx(o.cc < m->cc ? m->cc : o.cc) + 6;
+        fa_mo_part(a, 63, z - a + 1, 90);
+        fa_mo_part(160, 172, 60, 28);
+    }
+    if (o.cc != m->cc || o.peak != m->peak) {             /* the bar, likewise */
+        a = o.cc < m->cc ? o.cc : m->cc;
+        z = o.cc < m->cc ? m->cc : o.cc;
+        if (o.peak != m->peak) {
+            a = a < o.peak ? a : o.peak;
+            a = a < m->peak ? a : m->peak;
+            z = z > o.peak ? z : o.peak;
+            z = z > m->peak ? z : m->peak;
+        }
+        a = MO_BAR_X + a * MO_BAR_W / 127 - 2;
+        z = MO_BAR_X + z * MO_BAR_W / 127 + 1;
+        fa_mo_part(a, 201, z - a + 1, 17);
+    }
+    if (o.note != m->note)
+        fa_mo_part(56, 172, 80, 28);
+    if (o.bend != m->bend || !o.note != !m->note)
+        fa_mo_part(MO_PC - MO_PW - 6, 156, 2 * MO_PW + 13, 15);
+    fa_mo_was = *m;
+}
+
 static void fa_draw(void)
 {
     uint32_t sig;
     uint32_t band;
     fa_cpu_watch();
+    if (fa_mo)
+        fa_mo_read();
     sig = fa_signature();
 #if BOARD_SMK37
     sig = (sig ^ (fa_mv_on() ? 0x80000000u | fa_mv_val() : 0u)) * 16777619u;   /* (the MASTER VOLUME pop-up) */
     sig = (sig ^ (fa_bp_on() ? 0x40000000u ^ (uint32_t)(uintptr_t)fa_bp_l2 : 0u)) * 16777619u;   /* (the bank pop-up) */
 #endif
-    if (sig == fa_sig_prev && !ui.force)
+    sig = (sig ^ fa_mo ^ (uint32_t)(fa_mo && fa_mo_v.on) << 1) * 16777619u;
+    if (sig == fa_sig_prev && !ui.force) {
+        if (fa_mo)
+            fa_mo_live();
         return;
+    }
+    fa_mo_was = fa_mo_v;
+    fa_mo_ms = fm1_ms;
     fa_sig_prev = sig;
     ui.force = 0;
     fmg_force_page = (int8_t)fa_page;
@@ -2316,7 +2550,7 @@ static void fa_splash(void)                              /* the picture (assets/
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
         cv_rect(0, 206, 240, 34, 0);                      /* the wind synth version: breath control (breath.h), drones (seq.c) */
         cv_text_on(120 - text_w(&AF_M, "WIND SYNTH EDITION") / 2, 206, &AF_M, "WIND SYNTH EDITION", FA_OR, 0);
-        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.0.7") / 2, 224, &AF_S, FMINI_VERSION " EWI.0.7", FA_CR, 0);
+        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.0.8") / 2, 224, &AF_S, FMINI_VERSION " EWI.0.8", FA_CR, 0);
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }
@@ -2562,9 +2796,24 @@ static void fa_buttons(uint32_t pressed)
             fa_tp = 0;
         return;
     }
-    if ((pressed >> panel.btn[B_HOME]) & 1u) {            /* HOME: the first screen, FILT; the pop-ups close */
-        fa_home();
-        return;
+    {   /* HOME: the first screen, FILT; the pop-ups close. Held 0.5 s: the MONITOR (the press did its tap first). On the
+         * MONITOR it closes the pop-up over it, else the MONITOR */
+        static uint8_t down;
+        static uint32_t t0;
+        if ((pressed >> panel.btn[B_HOME]) & 1u) {
+            const uint32_t back = fa_mo && (fa_gl || fa_ar || fa_sc || fa_sq || fa_sv);
+            down = !fa_mo;
+            t0 = fm1_ms;
+            fa_home();
+            fa_mo = (uint8_t)back;
+            return;
+        }
+        if (pressed || !((fm1_in.buttons >> panel.btn[B_HOME]) & 1u))
+            down = 0;
+        else if (down && (uint32_t)(fm1_ms - t0) >= 500u) {
+            down = 0;
+            fa_mo = 1;
+        }
     }
     {   /* GLO held 0.5 s (1.23.0, the owner's): ABOUT, from anywhere (the press did its tap first; the list's
          * cursor on ABOUT, so GLO or an encoder goes back to it) */
@@ -2761,6 +3010,7 @@ static void fa_buttons(uint32_t pressed)
                 continue;
             }
             fmg_fx = 0;
+            fa_mo = 0;
             fa_sv = 0;                                    /* a page button cancels the dialog */
             fa_ar = 0;
             fa_sc = 0;
@@ -3359,6 +3609,13 @@ static void fa_input(void)
             if (!fa_sv_name[fa_sv_pos + 1u] && fa_sv_pos < 11u)
                 fa_sv_name[fa_sv_pos + 1u] = 0;
         }
+        for (k = 0; k < 4u; k++)
+            (void)panel_enc(EN_K1 + k);
+        return;
+    }
+    if (fa_mo) {                                          /* the MONITOR: a knob knocked on stage changes nothing unseen */
+        (void)panel_enc(EN_SELECT);
+        (void)panel_enc(EN_ALGO);
         for (k = 0; k < 4u; k++)
             (void)panel_enc(EN_K1 + k);
         return;

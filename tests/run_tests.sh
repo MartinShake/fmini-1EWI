@@ -341,6 +341,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "drones under a wind controller: breath, bend and the melody leave them alone, POLY and MONO" "$OUT/drone_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/drone_cc_test" tests/drone_cc_test.c -lm
     run "the DRONE MIXER by MIDI: LEAD DRONE MOTION SPEED BALANCE on CC 102 .. 106, learned, kept, older settings" "$OUT/drone_cc_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/monitor_test" tests/monitor_test.c -lm
+    run "the MONITOR (HOME held): breath, note, bend, transpose, the pop-ups over it, the parts it sends" "$OUT/monitor_test"
     $CC -O1 -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/digital_test" tests/digital_test.c -lm
     run "DIGITAL (retired, built here with FELUCCA_FM4=1): operator envelopes/levels" "$OUT/digital_test"
     $CC -O2 -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/fm4_test" tests/fm4_test.c -lm
