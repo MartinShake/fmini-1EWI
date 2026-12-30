@@ -1098,11 +1098,19 @@ static void seq_start(void)
     perf_start();                                  /* perform.c: its 1/16 grid too */
 }
 
+/* FMini-1: the sequence plays on voices of its own (voice.c seq_voice_on) */
+#if FELUCCA_FMINI_ONLY
+#define seq_on_(t, n, v) seq_voice_on(t, n, v)
+#define seq_off_(t, n) seq_voice_off(t, n)
+#else
+#define seq_on_(t, n, v) trk_note_on(t, n, v)
+#define seq_off_(t, n) trk_note_off(t, n)
+#endif
 static void seq_release(track_t *t)
 {
     uint32_t i;
     for (i = 0; i < t->seq_n; i++)
-        trk_note_off(t, t->seq_notes[i]);
+        seq_off_(t, t->seq_notes[i]);
     t->seq_n = 0;
     t->seq_hold = 0;
     t->slide_glide = 0;                             /* live MONO / LEG keys must not glide after it */
@@ -1217,6 +1225,11 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             if (j < m)
                 continue;
         }
+#if FELUCCA_FMINI_ONLY
+        x += (uint32_t)(int32_t)sq_tr;              /* the SEQ MIXER's TRANSPOSE (seq_notes keeps what sounds) */
+        if (x > 127u)
+            continue;
+#endif
         nn[m] = (uint8_t)x;
         vv[m] = (uint8_t)vel;
         sk |= ((skip >> i) & 1u) << m;
@@ -1234,13 +1247,13 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         seq_release(t);
     for (i = 0; i < m; i++)
         if (!((sk >> i) & 1u))
-            trk_note_on(t, nn[i], vv[i]);
+            seq_on_(t, nn[i], vv[i]);
     if (slide_in)                                   /* release what is not held over */
         for (i = 0; i < t->seq_n; i++) {
             for (j = 0; j < m && nn[j] != t->seq_notes[i]; j++)
                 ;
             if (j == m)
-                trk_note_off(t, t->seq_notes[i]);
+                seq_off_(t, t->seq_notes[i]);
         }
     t->seq_n = 0;
     for (i = 0; i < m; i++)
@@ -1406,6 +1419,10 @@ static __attribute__((noinline)) void seq_enter(track_t *t, uint32_t top, uint32
 {
     if (t->seq_idx == seq_first_of((uint32_t)t->p[P_SMODE], len))
         t->cond_loop = (uint8_t)(top || t->cond_loop + 1u >= COND_LOOPS ? 0u : t->cond_loop + 1u);
+#if FELUCCA_FMINI_ONLY
+    if (t == &trk[0] && t->seq_idx == seq_first_of((uint32_t)t->p[P_SMODE], len))
+        sq_tr = sq_tr_set;                          /* the SEQ MIXER's TRANSPOSE: with the loop */
+#endif
     rec_hold(t, t->seq_idx, len);
 }
 

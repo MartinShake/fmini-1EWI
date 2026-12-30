@@ -888,12 +888,13 @@ static void fa_tr_dialog(void)
 static uint8_t fa_arp_down, fa_arp_done, fa_ar_last = 1;
 /* SEQ held (as ARP's HOLD): the sequencer's settings pop-up, MODE RATE GATE TEMPO (the TEMPO row: TAP TEMPO). A tap on
  * the SEQ button is the sequence pop-up as before (the grid); the hold is decided on release (fa_seq_done: it was one) */
-static uint8_t fa_sc;                                     /* 1: the settings pop-up is open */
+static uint8_t fa_sc;                                     /* 1: the settings pop-up is open, 2: the SEQ MIXER (fa_sm_dialog) */
+static uint8_t fa_sm_row = 1;                             /* .. its line: 0 LEAD, 1 SEQ, 2 TEMPO, 3 TRANSPOSE: KNOB 1 .. 4 */
 static uint8_t fa_sc_row;                                 /* 0 MODE, 1 RATE, 2 GATE, 3 TEMPO */
 #define FA_SC_N 4u
 static const uint8_t FA_SC_ID[3] = {P_SMODE, P_SDIV, P_SGATE};
 static const char *const FA_SC_LB[FA_SC_N] = {"MODE", "RATE", "GATE", "TEMPO"};
-static uint8_t fa_seq_down, fa_seq_done;
+static uint8_t fa_seq_down, fa_seq_done, fa_seq_hold;      /* (fa_seq_hold: the press came while the sequence played) */
 static uint32_t fa_seq_t0;
 static uint32_t fa_arp_t0;
 
@@ -1006,6 +1007,54 @@ static void fa_sc_dialog(void)
     fa_ctext(120, 196, &AF_S, FA_SEL "  " FA_ALG "  " FA_K13 "  SEQ=CLOSE", FA_MU);
 }
 
+/* SEQ MIXER: SEQ held while the sequence plays opens it, from the grid or anywhere else. LEAD is the DRONE MIXER's, kept
+ * with GLOBAL's settings as SEQ's level is; TEMPO the sound's; TRANSPOSE moves the sequence only, from its next loop on
+ * (NEXT until then), and goes back to 0 with another preset or a new take. SEQ closes it, back to what was under the grid */
+static void fa_sm_turn(uint32_t k, int32_t s)
+{
+    fa_sm_row = (uint8_t)k;
+    if (k < 2u) {
+        const uint32_t m = k ? 2u : 0u;
+        dr_mix[m] = (uint8_t)clamp((int32_t)dr_mix[m] + s * 5, 0, 100);
+        fa_cfg_dirty = 1;
+    } else if (k == 2u) {
+        song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + fmg_acc(EN_K1 + 2u, s, 200), GP[G_BPM].min, GP[G_BPM].max);
+        fmg_tempo_sync();
+    } else {
+        sq_tr_set = (int8_t)clamp((int32_t)sq_tr_set + s, -12, 12);
+    }
+}
+static void fa_sm_dialog(void)
+{
+    static const char *const LB[4] = {"LEAD", "SEQ", "TEMPO", "TRANSPOSE"};
+    uint32_t i;
+    fa_frame("SEQ MIXER");
+    for (i = 0; i < 4u; i++) {
+        const int32_t y = 58 + (int32_t)i * 34, v = i == 2u ? song.g[G_BPM] : i == 3u ? sq_tr_set : dr_mix[i * 2u];
+        const uint16_t c = i == fa_sm_row ? FA_OR : FA_CR;
+        char val[16] = "";
+        if (i == 3u) {
+            const int32_t x = 120 + v * 98 / 12;
+            if (song.playing && sq_tr_set != sq_tr)
+                str_cpy(val, "NEXT ", sizeof val);
+            if (v)
+                str_cpy(val + str_len(val), v > 0 ? "+" : "-", 2);
+            fmt_int(val + str_len(val), v < 0 ? -v : v);
+            fa_line(y, LB[i], val, i == fa_sm_row);
+            cv_rect(22, y + 18, 196, 6, FA_LINE);
+            cv_rect(v < 0 ? x : 120, y + 18, v < 0 ? 120 - x : x - 120, 6, c);
+            cv_rect(119, y + 15, 2, 12, v ? FA_MU : c);
+            continue;
+        }
+        fmt_int(val, v);
+        str_cpy(val + str_len(val), i == 2u ? " BPM" : "%", 6);
+        fa_line(y, LB[i], val, i == fa_sm_row);
+        cv_rect(22, y + 18, 196, 6, FA_LINE);
+        cv_rect(22, y + 18, i == 2u ? 196 * (v - GP[G_BPM].min) / (GP[G_BPM].max - GP[G_BPM].min) : 196 * v / 100, 6, c);
+    }
+    fa_ctext(120, 191, &AF_S, FA_K14 "    SEQ=CLOSE", FA_MU);
+}
+
 static void fa_seq_note(track_t *t, uint32_t note)
 {
     step_t *s;
@@ -1017,6 +1066,7 @@ static void fa_seq_note(track_t *t, uint32_t note)
             memset(&t->step[i], 0, sizeof t->step[i]);
         fa_sq_fresh = 0;
         fa_sq_cur = 0;
+        sq_tr_set = 0;                                    /* a new take: as played */
     }
     if (fa_sq_cur >= NSTEP)
         return;
@@ -1049,6 +1099,7 @@ static void fa_seq_rest(int32_t s)
             memset(&t->step[i], 0, sizeof t->step[i]);
         fa_sq_fresh = 0;
         fa_sq_cur = 0;
+        sq_tr_set = 0;                                    /* a new take: as played */
     }
     for (; s > 0 && fa_sq_rec; s--) {
         memset(&t->step[fa_sq_cur], 0, sizeof t->step[fa_sq_cur]);
@@ -1215,6 +1266,7 @@ static void fa_cfg_defaults(void)                         /* GLOBAL's settings a
     hold_add = 0;                           /* HOLD: REPLACE */
     dr_mix[0] = DR_LEAD0;                   /* the DRONE MIXER */
     dr_mix[1] = DR_DRONE0;
+    dr_mix[2] = DR_SEQ0;                    /* the SEQ MIXER */
     dr_mot[0] = 0;
     dr_mot[1] = DR_SPEED0;
     fa_tune_hz = 440;
@@ -1244,6 +1296,9 @@ static void fa_cfg_load(void)
             dr_mix[i] = (uint8_t)(mb >= 0x80u && mb <= 0x94u ? (mb - 0x80u) * 5u : i ? DR_DRONE0 : DR_LEAD0);
             mb = *fa_cfg_byte(28u + FA_NCC + i);        /* .. MOTION, SPEED the same way */
             dr_mot[i] = (uint8_t)(mb >= 0x80u && mb <= 0x94u ? (mb - 0x80u) * 5u : i ? DR_SPEED0 : 0u);
+        }
+        {   uint32_t sb = *fa_cfg_byte(30u + FA_NCC);   /* the SEQ MIXER's SEQ: 0xA0 | level / 5 % (0x80 | .. was the EWI.0.8.3 test's: not read) */
+            dr_mix[2] = (uint8_t)(sb >= 0xA0u && sb <= 0xB4u ? (sb - 0xA0u) * 5u : DR_SEQ0);
         }
         {   uint32_t np = *fa_cfg_byte(20u + FA_NCC);   /* NOTE PRIORITY 0 LAST, 1 LOW, 2 HIGH; erased (0xFF): LAST, the default */
             glo_note_prio = (uint8_t)(np <= 2u ? np : 0u);
@@ -1315,6 +1370,7 @@ static void fa_cfg_save(void)
     *fa_cfg_byte(26u + FA_NCC) = (uint8_t)(0x80u | dr_mix[0] / 5u);    /* the DRONE MIXER */
     *fa_cfg_byte(27u + FA_NCC) = (uint8_t)(0x80u | dr_mix[1] / 5u);
     *fa_cfg_byte(28u + FA_NCC) = (uint8_t)(0x80u | dr_mot[0] / 5u);
+    *fa_cfg_byte(30u + FA_NCC) = (uint8_t)(0xA0u + dr_mix[2] / 5u);    /* the SEQ MIXER's SEQ */
     *fa_cfg_byte(29u + FA_NCC) = (uint8_t)(0x80u | dr_mot[1] / 5u);
 #if BOARD_SMK37
     *fa_cfg_byte(21u + FA_NCC) = (uint8_t)(0x80u | smk_out_mode);
@@ -1948,25 +2004,26 @@ static void fa_battery(int32_t xr, int32_t y)
 }
 
 /* ------------------------------------------------------- MONITOR --- */
-/* HOME held 0.5 s: a screen to play by. The patch's name, its BREATH CURVE with a dot where the breath is, the pitch bend
- * (the ends: the patch's PITCH BEND range), the melody's note as it sounds (TRANSPOSE in it; a drone's never), CC2 as a
- * number and a bar with a mark at the hardest breath of the last 2 s. It takes the page's place, so the pop-ups open over
- * it and close back to it; HOME or a page button leaves. The knobs but MASTER and PRESETS do nothing here.
+/* HOME held 0.5 s: a screen to play by. The patch's name, its BREATH CURVE with a dot where the breath is, CC2 as a
+ * number and a tick at the hardest breath of the last 2 s, the melody's note as it sounds (TRANSPOSE in it; a drone's
+ * never), the pitch bend (the ends: the patch's PITCH BEND range). It takes the page's place, so the pop-ups open over
+ * it and close back to it; HOME or a page button leaves. KNOB 1 turns the BREATH CURVE while playing
+ * (the preset keeps it when it is saved); of the other knobs only MASTER and PRESETS do anything here.
  * The LCD takes 77 ms for a whole screen: only the parts that moved are sent, 25 times a second at most */
 #define MO_X0 26                                          /* the curve's box: breath 0 .. 127 on MO_X0 .. MO_X0 + MO_W */
 #define MO_W 188
 #define MO_Y0 146
 #define MO_H 76
-#define MO_BAR_X 22                                       /* CC2's bar */
-#define MO_BAR_W 196
-#define MO_PC 140                                         /* the pitch line: its centre and half its length */
-#define MO_PW 66
+#define MO_PC 120                                         /* the pitch line: its centre, half its length, its row */
+#define MO_PW 78
+#define MO_PY 199
 #define MO_MS 40u
 static uint8_t fa_mo;                                     /* 1: the MONITOR is the page */
-typedef struct { uint8_t on, cc, peak, note; int8_t bend; } fa_mo_t;   /* note: + 1, 0 none; bend: pixels off the centre */
+typedef struct { uint8_t on, cc, peak, note, lit; int8_t bend, curve; } fa_mo_t;   /* note: + 1, 0 none; bend: pixels off the centre; lit: KNOB 1 has just moved the curve */
 static fa_mo_t fa_mo_v, fa_mo_was;                        /* as they are, as the screen shows them */
 static uint32_t fa_mo_pt;                                 /* when the peak was last reached */
 static uint32_t fa_mo_ms;                                 /* the last draw */
+static uint32_t fa_mo_ct;                                 /* KNOB 1 last turned here: its value is orange for 1.5 s; 0: not */
 static uint32_t fa_mo_note(void)                          /* the newest held note that is no drone's: + 1, 0 none */
 {
     const track_t *t = TSEL;
@@ -1992,6 +2049,10 @@ static void fa_mo_read(void)
         fa_mo_pt = fm1_ms;
     }
     m->note = (uint8_t)fa_mo_note();
+    m->curve = fm_breath_curve;
+    if (fa_mo_ct && (uint32_t)(fm1_ms - fa_mo_ct) >= 1500u)
+        fa_mo_ct = 0;
+    m->lit = fa_mo_ct != 0u;
     m->bend = (int8_t)((int32_t)fm_wheel * MO_PW / (fm_wheel < 0 ? 8192 : 8191));
 }
 static int32_t fa_mo_cy(int32_t cc) { return MO_Y0 - (BR_FULL - br_curve((127 - cc) * BR_FULL / 127, fm_breath_curve)) * MO_H / BR_FULL; }
@@ -2047,66 +2108,69 @@ static void fa_mo_draw(void)
         fmt_int(b + str_len(b), fm_breath_curve);
         w = text_w(&AF_S, b);
         cv_rect(MO_X0 + MO_W - w - 3, 133, w + 5, 16, fa_bg(138));
-        fa_rtext(MO_X0 + MO_W, 137, &AF_S, b, FA_MU);
+        if (m->lit)
+            fa_otext(MO_X0 + MO_W - w, 137, &AF_S, b);
+        else
+            fa_rtext(MO_X0 + MO_W, 137, &AF_S, b, FA_MU);
+        if (m->on) {                                      /* CC2 in the corner the curve leaves free */
+            str_cpy(b, "CC2  ", sizeof b);
+            fmt_int(b + 5, m->cc);
+            fa_ltext(MO_X0 + 2, 71, &AF_S, b, FA_CR);
+        }
         last = MO_Y0;
         for (x = 0; x <= MO_W; x++) {
             y = MO_Y0 - (BR_FULL - br_curve((MO_W - x) * BR_FULL / MO_W, fm_breath_curve)) * MO_H / BR_FULL;
             cv_rect(MO_X0 + x, y - 1, 1, last - y + 3, m->on ? FA_OR : fa_mix(FA_OR, fa_bg(110), 150u));
             last = y;
         }
-        if (m->on)
+        if (m->on) {
+            if (m->peak > m->cc) {                        /* the hardest breath: a tick on the curve */
+                y = fa_mo_cy(m->peak) - 6;
+                w = y < 67 ? 67 - y : 0;                  /* (inside the box) */
+                cv_rect(fa_mo_cx(m->peak) - 1, y + w, 3, 13 - w, FA_CR);
+            }
             fa_mo_dot(fa_mo_cx(m->cc), fa_mo_cy(m->cc), 6, FA_CR);
-        else {
+        } else {
             w = text_w(&AF_M, "NO BREATH YET") + 24;
             cv_rect(120 - w / 2, 91, w, 32, FA_OR);
             cv_rect(122 - w / 2, 93, w - 4, 28, fa_bg(100));
             fa_ctext(120, 107 - fa_cap_h(&AF_M) / 2, &AF_M, "NO BREATH YET", FA_CR);
         }
     }
-    if (fa_mo_in(154, 172)) {                             /* the pitch bend */
-        fa_ltext(22, 159, &AF_S, "PITCH", FA_MU);
-        fa_ltext(64, 159, &AF_S, "b", FA_MU);
-        fa_rtext(219, 159, &AF_S, "#", FA_MU);
-        cv_rect(MO_PC - MO_PW, 162, 2 * MO_PW + 1, 3, FA_LINE);
-        if (m->note) {
-            x = MO_PC + m->bend;
-            cv_rect(x < MO_PC ? x : MO_PC, 162, (x < MO_PC ? MO_PC - x : x - MO_PC) + 1, 3, FA_OR);
-        }
-        cv_rect(MO_PC, 157, 1, 13, m->note ? FA_CR : FA_MU);
-        if (m->note)
-            fa_mo_dot(MO_PC + m->bend, 163, 5, FA_OR);
-    }
-    if (fa_mo_in(172, 200)) {                             /* the note, CC2 */
-        fa_ltext(22, 182, &AF_S, "NOTE", FA_MU);
+    if (fa_mo_in(156, 184)) {                             /* the note, in the middle over the pitch's centre */
+        fa_ltext(22, 165, &AF_S, "NOTE", FA_MU);
         if (m->note) {                                    /* (AF_L has no small b: the flat is AF_N's) */
             const char *n = FA_NN[(m->note - 1u) % 12u];
+            char o[8];
             b[0] = n[0];
             b[1] = 0;
-            x = 58;
-            fa_otext(x, 176, &AF_L, b);
-            x += text_w(&AF_L, b) + 1;
-            if (n[1]) {
-                fa_otext(x, 176, &AF_N, "b");
-                x += text_w(&AF_N, "b") + 1;
-            }
-            fmt_int(b, (int32_t)((m->note - 1u) / 12u) - 1);
-            fa_otext(x, 176, &AF_L, b);
+            fmt_int(o, (int32_t)((m->note - 1u) / 12u) - 1);
+            w = text_w(&AF_L, b) + 1 + (n[1] ? text_w(&AF_N, "b") + 1 : 0);
+            x = 120 - (w + text_w(&AF_L, o)) / 2;
+            fa_otext(x, 159, &AF_L, b);
+            if (n[1])
+                fa_otext(x + text_w(&AF_L, b) + 1, 159, &AF_N, "b");
+            fa_otext(x + w, 159, &AF_L, o);
         } else
-            fa_ltext(58, 176, &AF_L, "--", FA_MU);
-        fa_rtext(158, 182, &AF_S, "CC2", FA_MU);
-        fmt_int(b, m->cc);
-        fa_rtext(218, 176, &AF_L, m->on ? b : "--", m->on ? FA_CR : FA_MU);
+            fa_ctext(120, 159, &AF_L, "--", FA_MU);
     }
-    if (fa_mo_in(200, 220)) {                             /* CC2's bar, the hardest breath */
-        cv_rect(MO_BAR_X, 204, MO_BAR_W, 11, FA_LINE);
-        if (m->on) {
-            cv_rect(MO_BAR_X, 204, m->cc * MO_BAR_W / 127, 11, FA_OR);
-            x = MO_BAR_X + m->peak * MO_BAR_W / 127;
-            cv_rect(x - 2, 201, 2, 17, FA_CR);
-        }
+    if (fa_mo_in(186, 212)) {                             /* the pitch bend, like a tuner's scale */
+        const uint16_t c = m->note ? FA_CR : FA_MU;
+        fa_ctext(28, MO_PY - fa_cap_h(&AF_N) / 2, &AF_N, "b", c);
+        fa_ctext(212, MO_PY - fa_cap_h(&AF_N) / 2, &AF_N, "#", c);
+        cv_rect(MO_PC - MO_PW, MO_PY - 3, 2 * MO_PW + 1, 7, FA_LINE);
+        for (x = -MO_PW; x <= MO_PW; x += MO_PW / 2)
+            cv_rect(MO_PC + x, MO_PY - 7, 1, 15, FA_RULE);
+        x = MO_PC + m->bend;
+        if (m->note)
+            cv_rect(x < MO_PC ? x : MO_PC, MO_PY - 3, (x < MO_PC ? MO_PC - x : x - MO_PC) + 1, 7, FA_OR);
+        cv_rect(MO_PC - 1, MO_PY - 10, 3, 21, c);     /* (the pop-ups cover it: they end at 210) */
+        if (m->note)
+            fa_mo_dot(x, MO_PY, 9, FA_OR);
     }
     if (fa_mo_in(220, 240))
-        fa_ctext(120, 225, &AF_S, "HOME=CLOSE", FA_MU);
+        if (!(fa_gl || fa_ar || fa_sc || fa_sq || fa_sv))     /* (a pop-up over it has the knobs) */
+        fa_ctext(120, 225, &AF_S, "K1=CURVE   HOME=CLOSE", FA_MU);
 }
 static void fa_back(void)                                /* the panel and its wood sides */
 {
@@ -2216,6 +2280,8 @@ static void fa_scene(void)
         fa_mon_dialog();
     else if (fa_gl == 1u || fa_gl == 2u || fa_gl == 4u || fa_gl == 7u)
         fa_gl_dialog();
+    else if (fa_sc == 2u)
+        fa_sm_dialog();
     else if (fa_sc)
         fa_sc_dialog();
     else if (fa_sq)
@@ -2264,7 +2330,7 @@ static uint32_t fa_signature(void)
     h = (h ^ fa_base ^ (uint32_t)fa_pp_on() << 8 ^ (uint32_t)fa_cpu_on() << 9) * 16777619u;
     if (fa_gl == 5u)                                      /* the monitor redraws with each message and each scroll step */
         h = (h ^ midi_mon_seq() ^ fa_mon_off << 16) * 16777619u;
-    h = (h ^ fa_gl ^ (uint32_t)fa_gl_row << 3 ^ (uint32_t)fa_cc_i << 6 ^ (uint32_t)fm_midi_src << 12 ^ (uint32_t)fm_bt << 17 ^ (uint32_t)fm_midi_ch << 14 ^ (uint32_t)fm_bend_mode << 19 ^ (uint32_t)fa_fr_yes << 24 ^ (uint32_t)fm_vel_sens << 25 ^ (uint32_t)(fm_breath_curve + 10) << 26) * 16777619u;
+    h = (h ^ fa_gl ^ (uint32_t)fa_gl_row << 3 ^ (uint32_t)fa_cc_i << 6 ^ (uint32_t)fm_midi_src << 12 ^ (uint32_t)fm_bt << 17 ^ (uint32_t)fm_midi_ch << 14 ^ (uint32_t)fm_bend_mode << 19 ^ (uint32_t)fa_fr_yes << 24 ^ (uint32_t)fm_vel_sens << 25 ^ (uint32_t)(fa_mo && !fa_gl ? 0 : fm_breath_curve + 10) << 26) * 16777619u;   /* (the MONITOR sends its curve itself, fa_mo_live) */
     h = (h ^ (uint32_t)fa_tune_hz << 7 ^ (uint32_t)(glo_transpose + 16) << 24 ^ (uint32_t)glo_note_prio << 29) * 16777619u;   /* TUNING, TRANSPOSE: the list redraws as they change */
     for (i = 0; i < FA_NCTL; i++)
         h = (h ^ fa_cc[i]) * 16777619u;
@@ -2285,7 +2351,9 @@ static uint32_t fa_signature(void)
     for (i = 0; i < 16u && fa_msg[i]; i++)                 /* the notice's text ("DRONE ON" then "DRONE OFF" within its 1.5 s) */
         h = (h ^ (uint8_t)fa_msg[i]) * 16777619u;
     h = (h ^ fa_sq ^ (uint32_t)fa_sq_rec << 1 ^ (uint32_t)fa_sq_cur << 2 ^ (uint32_t)song.playing << 8 ^ (uint32_t)fa_sq_title_on() << 7 ^
-         (uint32_t)(song.playing ? t->seq_idx : 0u) << 9 ^ (uint32_t)fa_sq_blink() << 16 ^ (uint32_t)fa_sc << 20 ^ (uint32_t)fa_sc_row << 21) * 16777619u;
+         (uint32_t)(song.playing ? t->seq_idx : 0u) << 9 ^ (uint32_t)fa_sq_blink() << 16 ^ (uint32_t)fa_sc << 20 ^ (uint32_t)fa_sc_row << 22) * 16777619u;
+    if (fa_sc == 2u)                                      /* the SEQ MIXER */
+        h = (h ^ dr_mix[0] ^ (uint32_t)dr_mix[2] << 7 ^ (uint32_t)fa_sm_row << 14 ^ (uint32_t)(sq_tr_set + 12) << 16 ^ (uint32_t)(sq_tr + 12) << 21 ^ (uint32_t)song.g[G_BPM] << 24) * 16777619u;
     for (i = 0; i < NSTEP; i++)
         h = (h ^ (uint32_t)(t->step[i].n ? t->step[i].note[0] : 0u)) * 16777619u;
     h = (h ^ fa_batt()) * 16777619u;                         /* the battery icon */
@@ -2468,29 +2536,26 @@ static void fa_mo_live(void)                             /* what moved since the
     if (!memcmp(&o, m, sizeof o) || (uint32_t)(fm1_ms - fa_mo_ms) < MO_MS || fa_over())
         return;
     fa_mo_ms = fm1_ms;
-    if (o.cc != m->cc) {                                  /* the dot, from where it was to where it is; the number */
+    if (o.curve != m->curve || o.lit != m->lit)           /* KNOB 1: the whole box */
+        fa_mo_part(20, 64, 200, 90);
+    else if (o.cc != m->cc) {                             /* the dot, from where it was to where it is; the number */
         a = fa_mo_cx(o.cc < m->cc ? o.cc : m->cc) - 6;
         z = fa_mo_cx(o.cc < m->cc ? m->cc : o.cc) + 6;
         fa_mo_part(a, 63, z - a + 1, 90);
-        fa_mo_part(160, 172, 60, 28);
+        fa_mo_part(MO_X0, 69, 56, 14);
     }
-    if (o.cc != m->cc || o.peak != m->peak) {             /* the bar, likewise */
-        a = o.cc < m->cc ? o.cc : m->cc;
-        z = o.cc < m->cc ? m->cc : o.cc;
-        if (o.peak != m->peak) {
-            a = a < o.peak ? a : o.peak;
-            a = a < m->peak ? a : m->peak;
-            z = z > o.peak ? z : o.peak;
-            z = z > m->peak ? z : m->peak;
+    if (o.peak != m->peak && o.curve == m->curve && o.lit == m->lit)   /* the tick, where it was and where it is, outside the dot's part */
+        for (a = 0; a < 2; a++) {
+            z = a ? m->peak : o.peak;
+            if ((z < o.cc && z < m->cc) || (z > o.cc && z > m->cc))
+                fa_mo_part(fa_mo_cx(z) - 1, 63, 3, 90);
         }
-        a = MO_BAR_X + a * MO_BAR_W / 127 - 2;
-        z = MO_BAR_X + z * MO_BAR_W / 127 + 1;
-        fa_mo_part(a, 201, z - a + 1, 17);
-    }
     if (o.note != m->note)
-        fa_mo_part(56, 172, 80, 28);
-    if (o.bend != m->bend || !o.note != !m->note)
-        fa_mo_part(MO_PC - MO_PW - 6, 156, 2 * MO_PW + 13, 15);
+        fa_mo_part(76, 156, 88, 28);
+    if (!o.note != !m->note)
+        fa_mo_part(20, 186, 200, 26);                     /* (its letters light up too) */
+    else if (o.bend != m->bend)
+        fa_mo_part(MO_PC - MO_PW - 9, 186, 2 * MO_PW + 19, 26);
     fa_mo_was = *m;
 }
 
@@ -2550,7 +2615,7 @@ static void fa_splash(void)                              /* the picture (assets/
                 cv_pset((int32_t)x, (int32_t)y, FMINI_SPLASH_PAL[FMINI_SPLASH[y * 240u + x]]);
         cv_rect(0, 206, 240, 34, 0);                      /* the wind synth version: breath control (breath.h), drones (seq.c) */
         cv_text_on(120 - text_w(&AF_M, "WIND SYNTH EDITION") / 2, 206, &AF_M, "WIND SYNTH EDITION", FA_OR, 0);
-        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.0.8") / 2, 224, &AF_S, FMINI_VERSION " EWI.0.8", FA_CR, 0);
+        cv_text_on(120 - text_w(&AF_S, FMINI_VERSION " EWI.0.9") / 2, 224, &AF_S, FMINI_VERSION " EWI.0.9", FA_CR, 0);
         cv_oy = 0;
         cv_blit(0, band * 120u);
     }
@@ -2610,6 +2675,7 @@ static void fa_factory_extras(track_t *t, uint32_t n)
             fm_bend_mode = bnd;
             fm_vel_sens = vs;
             fm_breath_curve = bc;
+            sq_tr_set = 0;                      /* the SEQ MIXER's TRANSPOSE is the performance's, not the sound's */
         }
         if (l >= 4u) {                          /* the saved releases */
             t->frel = (uint8_t)(0x80u | frl);
@@ -2931,15 +2997,22 @@ static void fa_buttons(uint32_t pressed)
     }
     if ((pressed >> panel.btn[B_PLAY]) & 1u)              /* PLAY / STOP the sequence */
         transport_req = (song.playing || transport_req == 1u) ? 2u : 1u;
-    {   /* SEQ. Outside the sequencer, a press (not the release) opens its grid, with the word SEQUENCER for 0.5 s, and
+    {   /* SEQ held while the sequence plays: the SEQ MIXER, from the grid or anywhere; SEQ closes it, and the grid with it.
+         * Stopped, as it always was: */
+        /* SEQ. Outside the sequencer, a press (not the release) opens its grid, with the word SEQUENCER for 0.5 s, and
          * holding does nothing more. Inside the grid: a tap (decided on release) closes it, and a hold (450 ms) opens the
          * settings pop-up (MODE, RATE, GATE, TEMPO). On the settings pop-up, a press goes back to the grid */
         uint32_t down = (fm1_in.buttons >> panel.btn[B_SEQ]) & 1u;
         if ((pressed >> panel.btn[B_SEQ]) & 1u) {
             fa_seq_down = 1;
+            fa_seq_hold = song.playing != 0;
             fa_seq_done = 1;                              /* (set below when a hold or a tap is still to come) */
             fa_seq_t0 = fm1_ms;
-            if (fa_sc) {                                  /* the settings pop-up: back to the grid */
+            if (fa_sc == 2u) {                            /* the SEQ MIXER closes */
+                fa_sc = 0;
+                fa_seq_down = 0;
+                fa_cfg_save();
+            } else if (fa_sc) {                           /* the settings pop-up: back to the grid */
                 fa_sc = 0;
                 fa_sq = 1;
                 fa_sq_title_until = 0;
@@ -2960,6 +3033,13 @@ static void fa_buttons(uint32_t pressed)
                     fa_sq = 0;
                     fa_sq_rec = 0;
                 }
+            } else if (song.playing && fa_seq_hold && (uint32_t)(fm1_ms - fa_seq_t0) >= 450u) {   /* the hold, playing: the SEQ MIXER */
+                fa_seq_done = 1;
+                fa_seq_down = 0;
+                fa_sq = 0;
+                fa_sq_rec = 0;
+                fa_sc = 2;
+                fa_sm_row = 1;
             } else if (!fa_seq_done && (uint32_t)(fm1_ms - fa_seq_t0) >= 450u) {   /* the hold inside the grid */
                 fa_seq_done = 1;
                 fa_sq = 0;
@@ -3522,6 +3602,16 @@ static void fa_input(void)
             fa_tp = 0;
         return;
     }
+    if (fa_sc == 2u) {                                    /* the SEQ MIXER (as the DRONE MIXER) */
+        if ((s = panel_enc(EN_SELECT)) != 0)
+            fa_sm_row = (uint8_t)((fa_sm_row + (s > 0 ? 1u : 3u)) % 4u);
+        if ((s = panel_enc(EN_ALGO)) != 0)
+            fa_sm_turn(fa_sm_row, s);
+        for (k = 0; k < 4u; k++)
+            if ((s = panel_enc(EN_K1 + k)) != 0)
+                fa_sm_turn(k, s);
+        return;
+    }
     if (fa_sc) {                                          /* the SEQ settings pop-up (as the ARP's): SELECT picks a line, ALGORITHM turns it */
         if ((s = panel_enc(EN_SELECT)) != 0)
             fa_sc_row = (uint8_t)((fa_sc_row + FA_SC_N + (s > 0 ? 1u : FA_SC_N - 1u)) % FA_SC_N);
@@ -3616,7 +3706,12 @@ static void fa_input(void)
     if (fa_mo) {                                          /* the MONITOR: a knob knocked on stage changes nothing unseen */
         (void)panel_enc(EN_SELECT);
         (void)panel_enc(EN_ALGO);
-        for (k = 0; k < 4u; k++)
+        if ((s = panel_enc(EN_K1)) != 0) {                /* .. but KNOB 1: the BREATH CURVE, as in PRESET SETTINGS */
+            fm_breath_curve = (int8_t)clamp((int32_t)fm_breath_curve + s, -10, 10);
+            fmg_gdirty = 1;
+            fa_mo_ct = fm1_ms ? fm1_ms : 1u;
+        }
+        for (k = 1; k < 4u; k++)
             (void)panel_enc(EN_K1 + k);
         return;
     }

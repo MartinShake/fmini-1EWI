@@ -94,10 +94,10 @@ int main(int argc, char **argv)
     if (dir) { ui.force = 1; fa_draw(); dump(dir, 2); }
     midi(0xE0, 0, 40); look(); say("bent flat", fa_mo_was.bend < -20 && fa_mo_was.bend > -30);
     midi(0xB0, 2, 120); look(); if (dir) { ui.force = 1; fa_draw(); dump(dir, 3); }
-    midi(0xE0, 0, 0); look(); say("the ends: -66", fa_mo_was.bend == -66);
-    midi(0xE0, 127, 127); look(); say(".. and +66", fa_mo_was.bend == 66);
+    midi(0xE0, 0, 0); look(); say("the ends: -78", fa_mo_was.bend == -78);
+    midi(0xE0, 127, 127); look(); say(".. and +78", fa_mo_was.bend == 78);
     midi(0xE0, 0, 64); midi(0x80, 72, 0); glo_transpose = 0;
-    midi(0xB0, 2, 30); look(); say("the hardest breath stays", fa_mo_was.peak == 120 && fa_mo_was.cc == 30);
+    midi(0xB0, 2, 30); look(); if (dir) dump(dir, 7); say("the hardest breath stays", fa_mo_was.peak == 120 && fa_mo_was.cc == 30);
     for (i = 0; i < 40u; i++) look();
     say(".. for two seconds", fa_mo_was.peak == 30);
     /* the pop-ups over it */
@@ -114,13 +114,22 @@ int main(int argc, char **argv)
     input_on(TSEL, 48, 100); events_block(CTL); input_off(TSEL, 48); events_block(CTL); look(); say("a drone's note is not shown", !shown());
     fframes(1600); fa_draw(); midi(0x90, 76, 100); look(); say("the melody over it is", shown() == 77);
     fpress(B_ARP); say("ARP: the DRONE MIXER over it", fa_mo && fa_ar == 2u); look(); if (dir) dump(dir, 5);
+    fturn(EN_K1, -5); say("K1 is the mixer's LEAD there", fm_breath_curve == 5 && fa_mo); fturn(EN_K1, 5);
     fpress(B_ARP); say(".. and back", fa_mo && !fa_ar);
     midi(0x80, 76, 0); fhold(B_ARP); for (i = 0; i < 30u; i++) look();
     /* the knobs */
     sum = patch_sum();
-    for (k = 0; k < 4u; k++) fturn(EN_K1 + k, 5);
+    for (k = 1; k < 4u; k++) fturn(EN_K1 + k, 5);
     fturn(EN_SELECT, 3); fturn(EN_ALGO, 4);
-    say("K1..K4, SELECT, ALGORITHM: nothing changes", sum == patch_sum() && fa_mo);
+    say("K2..K4, SELECT, ALGORITHM: nothing changes", sum == patch_sum() && fa_mo && fm_breath_curve == 5);
+    fturn(EN_K1, 1); say("K1: the BREATH CURVE, a step a detent", fm_breath_curve == 6 && sum == patch_sum() && fa_mo);
+    fturn(EN_K1, -9); look(); say(".. down to -3, its value lit", fm_breath_curve == -3 && fa_mo_was.curve == -3 && fa_mo_was.lit);
+    midi(0xB0, 2, 80); look(); if (dir) dump(dir, 8); say("the parts = the whole picture", same_as_whole());
+    midi(0xB0, 2, 30); for (i = 0; i < 40u; i++) look();
+    say(".. then not lit", !fa_mo_was.lit && same_as_whole());
+    fturn(EN_K1, -30); say("no further than -10", fm_breath_curve == -10); fturn(EN_K1, 60); say(".. and +10", fm_breath_curve == 10);
+    { uint32_t g = fa_sig_prev; fturn(EN_K1, -2); look(); say("turning it sends the curve's box alone", g == fa_sig_prev && fa_mo_was.curve == 8 && same_as_whole()); }
+    fpress(B_EDIT); fturn(EN_ALGO, 0); fpress(B_EDIT); look(); say("PRESET SETTINGS over it and back: the same curve", fa_mo && fm_breath_curve == 8 && same_as_whole());
     fturn(EN_PRESET, 1); look(); say("PRESETS: the next patch, the MONITOR stays", fa_mo && fa_cur_slot() == 7u);
     if (dir) dump(dir, 6);
     /* breath, notes and bends at random: the parts = a whole draw */
@@ -132,6 +141,9 @@ int main(int argc, char **argv)
         if (!(i % 5u)) { midi(0x80, n, 0); n = 40u + (seed >> 12) % 50u; if (i % 15u) midi(0x90, n, 100); }
         if (!(i % 3u)) midi(0xE0, 0, (seed >> 6) & 127u);
         if (!(i % 90u)) fm_breath_curve = (int8_t)((int32_t)((seed >> 9) % 21u) - 10);
+        if (i % 17u == 3u) fturn(EN_K1, (seed >> 20 & 1u) ? 1 : -1);
+        if (i % 90u > 50u) midi(0xB0, 2, 5u + (seed >> 28));   /* a soft stretch: the hardest breath's tick goes */
+        if (i % 90u == 85u) { uint32_t q; for (q = 0; q < 34u; q++) look(); }
         look();
         if (!same_as_whole()) { if (!bad && dir) dump(dir, 90); bad++; }
       }

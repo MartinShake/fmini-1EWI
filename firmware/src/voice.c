@@ -177,18 +177,30 @@ static uint32_t voice_victim(const track_t *self, int soft, track_t **pp)
 
 /* a drone's voice (drone_on): the note as played + 1, 0 = any other. Breath, bend and the melody's note-offs leave it alone */
 static uint8_t dr_voice[NTRK][NVOICE] __attribute__((section(".pool")));
-static uint8_t dr_src;                                  /* the voice starting now is a drone's (note + 1) */
+static uint8_t dr_src;                                  /* the voice starting now is a drone's (note + 1), or .. */
+#define DR_SEQ 255u                                     /* .. the sequencer's (seq_voice_on): left alone the same way */
 /* DRONE MIXER (fmini_app.c), 0 .. 100 %: the drones' level, always; the lead's (every other voice) only while HOLD makes
- * drones, so the instrument is as it was without them. 100: untouched. A square law, 50 % is -12 dB */
+ * drones or the sequence plays, so the instrument is as it was without them. 100: untouched. A square law, 50 % is -12 dB */
 #define DR_LEAD0 100u
 #define DR_DRONE0 35u
-static volatile uint8_t dr_mix[2] = {DR_LEAD0, DR_DRONE0};   /* the lead, the drone */
-static int32_t dr_cut[NTRK][2];                         /* smoothed: how far below full, Q15 << 8 */
+#define DR_SEQ0 35u
+static volatile uint8_t dr_mix[3] = {DR_LEAD0, DR_DRONE0, DR_SEQ0};   /* the lead, the drone, the sequence (SEQ MIXER) */
+/* the SEQ MIXER's TRANSPOSE, semitones -12 .. +12 on the sequence only: what is set, and what plays (it follows at the
+ * first step of the next loop, or at PLAY: seq.c seq_enter) */
+static volatile int8_t sq_tr_set, sq_tr;
+static int32_t dr_cut[NTRK][3];                         /* smoothed: how far below full, Q15 << 8 */
 static int32_t dr_level(uint32_t ti, uint32_t k, uint32_t on)   /* once a block and part -> how far below full, Q15 */
 {
     int32_t p = on ? dr_mix[k] : 100, want = (32767 - p * p * 32767 / 10000) << 8, d = want - dr_cut[ti][k];
     dr_cut[ti][k] = d > -256 && d < 256 ? want : dr_cut[ti][k] + d / 8;   /* ~6 ms, lands exactly */
     return dr_cut[ti][k] >> 8;
+}
+
+/* a voice's level: d its dr_voice, 0 the lead, DR_SEQ the sequence, else a drone. noinline: out of the part's render loop */
+static __attribute__((noinline)) int32_t dr_gain(uint32_t d, int32_t a, const int32_t *cut)
+{
+    const int32_t c = cut[(d != 0u) + (d == DR_SEQ)];
+    return c ? mulq15(a, 32767 - c) : a;
 }
 
 /* .. its MOTION and SPEED, 0 .. 100 % in steps of 5: a slow sine on the drones' cutoff only, each voice a little out of step
@@ -212,7 +224,7 @@ static __attribute__((noinline)) int32_t dr_motion(uint32_t ti)
 }
 static __attribute__((noinline)) int32_t dr_sweep(uint32_t ti, uint32_t i, int32_t mot)   /* voice i's cutoff now */
 {
-    return dr_voice[ti][i] ? mulq15(SINE[(dr_ph[ti] + i * 0x2B851EB8u) >> 22], mot) : 0;   /* (0.17 of a turn a voice) */
+    return dr_voice[ti][i] && dr_voice[ti][i] != DR_SEQ ? mulq15(SINE[(dr_ph[ti] + i * 0x2B851EB8u) >> 22], mot) : 0;   /* (0.17 of a turn a voice) */
 }
 
 static uint32_t voice_kills;                            /* voices given up (budget, overload): console, hostsim */
@@ -263,7 +275,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             return voice_reuse(t, v);
     }
     for (i = 0; i < np; i++) {
-        if (t->v[i].active && t->v[i].note == note && !dr_voice[(uint32_t)(t - trk) % NTRK][i])   /* (a drone keeps its voice) */
+        if (t->v[i].active && t->v[i].note == note && dr_voice[(uint32_t)(t - trk) % NTRK][i] == dr_src)   /* (a drone keeps its voice, so does the sequence) */
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
@@ -391,6 +403,8 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
         if (nv > 1u && nv < NVOICE)
             k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
+        if (i && dr_voice[(uint32_t)(t - trk) % NTRK][i] && v->gate)
+            continue;                                       /* UNISON: a drone or the sequence keeps its voice */
         v->fine = nv > 1u ? k * t->p[P_DETUNE] * 56 / 889 : 0;   /* up to ~±40 cents */
         if (retrig || !v->active || !v->gate) {
             if ((!v->active || v->stage == 4u) && !voice_room(t, i > 0))
@@ -535,7 +549,7 @@ static void trk_note_off(track_t *t, uint32_t note)
                 mono_play(t, next, t->v[0].vel, 0, t->p[P_GLIDE] != 0);
             } else {
                 for (i = 0; i < nv; i++)
-                    if (t->v[i].gate) {
+                    if (t->v[i].gate && !dr_voice[(uint32_t)(t - trk) % NTRK][i]) {
                         t->v[i].gate = 0;
                         t->v[i].stage = 3;
                     }
@@ -623,6 +637,67 @@ static __attribute__((noinline)) void drone_adopt(track_t *t, uint32_t note)
     trk_note_off(t, note);                              /* MONO: off the melody's voice */
     drone_on(t, note, vel);
 }
+
+#if FELUCCA_FMINI_ONLY
+/* THE SEQUENCE's notes (seq.c seq_step) sound on voices of their own too, so a melody plays over it: MONO does not chop
+ * between the two, breath and bend are the melody's. POLY: the voices as the keys get them. MONO, LEGATO, UNISON: one
+ * voice, the sequence's own last one (its glide goes on from there), never voice 0, which is the melody's */
+static __attribute__((noinline)) void seq_voice_on(track_t *t, uint32_t note, uint32_t vel)
+{
+    const uint8_t *dr = dr_voice[(uint32_t)(t - trk) % NTRK];
+    uint32_t i, np = trk_nvoice(t), k = np, any = 0, mode = trk_vmode(t);
+    int32_t xn = trk_xnote(note), glide = t->p[P_GLIDE] != 0;
+    voice_t *v;
+    if (xn < 0 || t->p[P_MUTE] || t->xf_on || t->eng_req != t->engine)
+        return;
+    if (!fm_vel_sens)
+        vel = 127;                                      /* as trk_note_on */
+    vel = mod_note(t, (uint32_t)xn, vel);
+    for (i = 0; i < NVOICE; i++)
+        any |= t->v[i].gate;
+    if (!any) {
+        if (!t->p[P_LTRIG])
+            t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
+        t->lfo_fade = 0;
+    }
+    dr_src = DR_SEQ;
+    if (mode == V_POLY) {
+        v = voice_alloc(t, (uint32_t)xn);
+    } else {
+        for (i = 1; i < np; i++)                        /* its own, sounding or not */
+            if (dr[i] == DR_SEQ && (k == np || t->v[i].age > t->v[k].age))
+                k = i;
+        for (i = 1; i < np && k == np; i++)             /* else a free one */
+            if (!t->v[i].active)
+                k = i;
+        if (k == np)                                    /* else the oldest let go, else the oldest */
+            for (i = 1; i < np; i++)
+                if (k == np || t->v[i].gate < t->v[k].gate || (t->v[i].gate == t->v[k].gate && t->v[i].age < t->v[k].age))
+                    k = i;
+        if (k == np) {
+            dr_src = 0;
+            return;
+        }
+        v = &t->v[k];
+        if (!v->active || v->stage == 4u)
+            voice_room(t, 0);
+        glide = mode == V_MONO ? glide || t->slide_glide : v->gate && (glide || t->slide_glide);
+    }
+    v->fine = 0;
+    voice_start(t, v, (uint32_t)xn, vel, glide);
+    dr_src = 0;
+}
+static __attribute__((noinline)) void seq_voice_off(track_t *t, uint32_t note)
+{
+    int32_t xn = trk_xnote(note);
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].gate && dr_voice[(uint32_t)(t - trk) % NTRK][i] == DR_SEQ && (int32_t)t->v[i].note == xn) {
+            t->v[i].gate = 0;
+            t->v[i].stage = 3;
+        }
+}
+#endif
 
 static void trk_all_off(track_t *t)
 {
@@ -888,7 +963,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if FELUCCA_FMINI_ONLY
     const int32_t br = br_block(ti % NTRK);             /* breath (CC2): how far below full, 0 = the patch as it is */
 #endif
-    const int32_t cut[2] = {dr_level(ti % NTRK, 0, p[P_AHOLD] && !p[P_AMODE]), dr_level(ti % NTRK, 1, 1)};   /* the DRONE MIXER */
+    const int32_t cut[3] = {dr_level(ti % NTRK, 0, (p[P_AHOLD] && !p[P_AMODE]) || song.playing), dr_level(ti % NTRK, 1, 1), dr_level(ti % NTRK, 2, 1)};   /* the DRONE MIXER, the SEQ MIXER */
     const int32_t mot = dr_motion(ti % NTRK);
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
@@ -920,10 +995,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             if (br && br_voice[ti % NTRK][i])           /* breath: the level */
                 m.amp1 = mulq15(m.amp1, BR_FULL - br);
 #endif
-            {   const int32_t c = cut[dr_voice[ti % NTRK][i] != 0];
-                if (c)                                  /* the DRONE MIXER */
-                    m.amp1 = mulq15(m.amp1, 32767 - c);
-            }
+            m.amp1 = dr_gain(dr_voice[ti % NTRK][i], m.amp1, cut);   /* the DRONE MIXER, the SEQ MIXER */
             if (fade)                                   /* linear to 0 over the fade */
                 m.amp1 = m.amp1 * (int32_t)(t->xf - 1u) / (int32_t)XF_BLOCKS;
             m.amp0 = v->env_out;
