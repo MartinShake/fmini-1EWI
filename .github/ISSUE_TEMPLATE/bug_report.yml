@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in fmini-1EWI doesn't work as it should (one bug per issue)
+description: Something in WIND-D doesn't work as it should (one bug per issue)
 labels: [bug]
 body:
   - type: markdown
@@ -9,9 +9,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: fmini-1EWI version
+      label: WIND-D version
       description: The version appears during boot (or GLOBAL->Version).
-      placeholder: "v2.6.8 EWI.0.9"
+      placeholder: "WIND-D 0.9.8"
     validations:
       required: true
   - type: input

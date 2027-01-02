@@ -21,6 +21,9 @@ static struct {
 
 static void uart_midi_init(void)                   /* before timer5_start(): PORTH RMW */
 {
+    uint32_t i;
+    for (i = 0; i < UM_RING; i++)
+        um_ring[i] = 0xFFu;                        /* (UM_FREE, below) */
     fm1_uart1_midi_init(um_ring, UM_RING);
 }
 
@@ -67,21 +70,71 @@ static void um_byte(uint32_t b)
     }
 }
 
+/* The reader's place (rd) goes by the DMA's byte count, checked against the ring itself. One wrong count and the reader
+ * stayed out of step for good: old bytes among the new, notes and breath read as controllers (heard on an FM-1). So the cells UM_KEEP and more behind the reader are set to UM_FREE, a byte no played MIDI has: a byte counted
+ * must be there, and none may be there that was not counted. When either is wrong for UM_SURE polls running, the ring is
+ * right. The check has to earn its say: UM_PROOF polls running where ring and count agree, then it keeps it (uc.sure).
+ * Should a chip fill the ring some other way, they never agree and all is as it was, by count */
+#define UM_FREE 0xFFu
+#define UM_KEEP 4u
+#define UM_SURE 3u
+#define UM_AT(k) ((k) & (UM_RING - 1u))
+#define UM_PROOF 16u
+static struct { uint8_t good, sure, more, less; } uc;
+static void um_next(void)
+{
+    um_byte(um_ring[um.rd]);
+    um.rd = UM_AT(um.rd + 1u);
+    um.bytes++;
+}
+static void um_wipe(uint32_t k)                     /* the k cells before the last UM_KEEP read */
+{
+    for (k = k < UM_RING - UM_KEEP ? k : UM_RING - UM_KEEP; k; k--)
+        um_ring[UM_AT(um.rd - UM_KEEP - k)] = UM_FREE;
+}
 static void uart_midi_take(uint32_t n)
 {
+    uint32_t k = 0, i;
     um.pend += n;
     if (um.pend > UM_RING) {
         um.drops += um.pend - UM_RING;
-        um.rd = (um.rd + um.pend - UM_RING) & (UM_RING - 1u);
+        um.rd = UM_AT(um.rd + um.pend - UM_RING);
         um.pend = UM_RING;
         um.st = um.got = um.sysex = 0;              /* lost bytes: wait for a complete new status */
         midi_in_overflow = 1;
     }
-    while (um.pend) {
-        um_byte(um_ring[um.rd]);
-        um.rd = (um.rd + 1u) & (UM_RING - 1u);
+    while (um.pend && !(uc.sure && um_ring[um.rd] == UM_FREE)) {
+        um_next();
         um.pend--;
-        um.bytes++;
+        k++;
+    }
+    um_wipe(k);                                     /* (before the look ahead below: it must not find these) */
+    if (n && !uc.sure) {                            /* does the ring agree? */
+        uc.good = um.pend || um_ring[um.rd] != UM_FREE ? 0 : (uint8_t)(uc.good + 1u);
+        uc.sure = uc.good >= UM_PROOF;
+    }
+    uc.more = um.pend ? (uint8_t)(uc.more + 1u) : 0;
+    uc.less = !um.pend && um_ring[um.rd] != UM_FREE ? (uint8_t)(uc.less + 1u) : 0;
+    if (!uc.sure)
+        return;
+    if (uc.more >= UM_SURE) {                       /* counted, but not there */
+        um.pend = 0;
+        uc.more = 0;
+        midi_slip_n++;
+        for (i = 1; i <= UM_KEEP; i++)              /* now all that was read is wiped .. */
+            um_ring[UM_AT(um.rd - i)] = UM_FREE;
+        for (i = 0; i < UM_RING && um_ring[UM_AT(um.rd + i)] == UM_FREE; i++)
+            ;
+        if (i && i < UM_RING) {                     /* .. so what is found further on is new: there */
+            um.rd = UM_AT(um.rd + i);
+            um.st = um.got = um.sysex = 0;
+        }
+    } else if (uc.less >= UM_SURE) {                /* there, but not counted */
+        uc.less = 0;
+        midi_slip_n++;
+        for (i = 0; i < UM_RING - UM_KEEP && um_ring[um.rd] != UM_FREE; i++)
+            um_next();
+        um_wipe(i);
     }
 }
 static void uart_midi_poll(void)                   /* TIMER5 ISR, same context as usb_poll */

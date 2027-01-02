@@ -342,7 +342,13 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/drone_cc_test" tests/drone_cc_test.c -lm
     run "the DRONE MIXER by MIDI: LEAD DRONE MOTION SPEED BALANCE on CC 102 .. 106, learned, kept, older settings" "$OUT/drone_cc_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/monitor_test" tests/monitor_test.c -lm
-    run "the MONITOR (HOME held): breath, note, bend, transpose, the pop-ups over it, the parts it sends" "$OUT/monitor_test"
+    run "the MONITOR (EDIT held): breath, note, bend, transpose, the pop-ups over it, the parts it sends" "$OUT/monitor_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/favourites_test" tests/favourites_test.c -lm
+    run "FAVOURITES (SAVE held, FX held): the stars, PRESETS through them, the taps, kept, written in silence, the top row" "$OUT/favourites_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/nomidi_test" tests/nomidi_test.c -lm
+    run "NO MIDI IN, as heard: every input shut but the clock, the note that is down ends, drone / SEQ / ARP / keys play on" "$OUT/nomidi_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/nomidi_ui_test" tests/nomidi_ui_test.c -lm
+    run "NO MIDI IN (LFO held): the message, the tag on every page, the MONITOR, the mixers, the flashing light" "$OUT/nomidi_ui_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/seq_mixer_test" tests/seq_mixer_test.c -lm
     run "the SEQ MIXER (SEQ held, playing) and the sequence's own voices: a melody over it, TRANSPOSE with the loop" "$OUT/seq_mixer_test"
     $CC -O1 -w -DFELUCCA_FM4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/digital_test" tests/digital_test.c -lm

@@ -124,13 +124,13 @@ int main(int c, char **v)
     down(B_SEQ, 600); say("stopped, from outside: the grid only", fa_sq && !fa_sc); P(B_SEQ);
     P(B_PLAY); run(200); say("PLAY", song.playing);
     for (m = 0; m < 2u; m++) {
-        if (m) { P(B_HOME); down(B_HOME, 700); say("the MONITOR", fa_mo); }
+        if (m) { P(B_HOME); down(B_EDIT, 700); say("the MONITOR", fa_mo); }
         P(B_SEQ); say("playing: a tap opens the grid", fa_sq && !fa_sc); P(B_SEQ); say(".. a tap closes it", !fa_sq && !fa_sc && fa_mo == m);
         down(B_SEQ, 600); say("SEQ held from outside: the SEQ MIXER", fa_sc == 2 && !fa_sq && song.playing);
         P(B_SEQ); say(".. SEQ closes it, back to what was there", !fa_sc && !fa_sq && fa_mo == m);
         P(B_SEQ); down(B_SEQ, 600); say("held in the grid: the SEQ MIXER", fa_sc == 2); down(B_SEQ, 700); say(".. a long press closes it once", !fa_sc && !fa_sq && fa_mo == m);
     }
-    down(B_SEQ, 600); P(B_HOME); say("HOME closes it, the MONITOR stays", !fa_sc && fa_mo);
+    down(B_SEQ, 600); P(B_HOME); say("HOME closes it, the MONITOR stays", !fa_sc && fa_mo); down(B_SEQ, 600); P(B_EDIT); say("EDIT too", !fa_sc && fa_mo);
     down(B_SEQ, 600);
     draw(dir, 60);
     /* the knobs */

@@ -100,6 +100,89 @@ static int test_usb_sysex(void)
     return bad;
 }
 
+/* the ring as the DMA fills it, and what can go wrong with its count or its place. Breath and notes go in; wrong: packets
+ * that were never sent; lost: sent ones that never came. mode 0 clean, 1 counts one too many, 2 one too few, 3 the DMA jumps
+ * to the ring's start, 4 any of these, 5 a chip that keeps the ring full of other bytes until they are counted (the check must stay out of it) */
+static uint32_t dma_at, sl_wrong, sl_lost, sl_faults;
+static void slips(uint32_t mode, uint32_t running, uint32_t every, uint32_t seed)
+{
+    static uint32_t sent[8];
+    uint32_t i, k, r = seed, last = 0, w0, cnt = 0, m;
+    memset((void *)um_ring, 0xFF, sizeof um_ring);
+    memset(&um, 0, sizeof um);
+    memset(&uc, 0, sizeof uc);
+    dma_at = sl_wrong = sl_lost = sl_faults = midi_slip_n = 0;
+    w0 = mi_w;
+    for (i = 1; i <= 40000u; i++) {
+        uint8_t b[3];
+        r = r * 1664525u + 1013904223u;
+        b[0] = (r >> 28) ? 0xB0 : 0x90;
+        b[1] = b[0] == 0xB0 ? 2 : (uint8_t)(48u + (r >> 8) % 30u);
+        b[2] = (uint8_t)(64u + (r >> 16) % 64u);
+        for (k = running && b[0] == last ? 1u : 0u; k < 3u; k++) {
+            um_ring[dma_at] = b[k];
+            dma_at = (dma_at + 1u) & 127u;
+            cnt++;
+            if (mode == 5u)
+                um_ring[dma_at] = 0x55;
+            if (!((r >> 20) & 3u)) {                    /* the poll comes anywhere in a message */
+                uart_midi_take(cnt);
+                cnt = 0;
+            }
+        }
+        last = b[0];
+        sent[i & 7u] = b[0] >> 4 | (uint32_t)b[0] << 8 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 24;
+        for (k = 0; k < 6u; k++) {
+            uart_midi_take(cnt);
+            cnt = 0;
+        }
+        for (; w0 != mi_w; w0++) {
+            if ((midi_in_q[w0 % MQ] & 0xFFu) == 0xFu)
+                continue;                               /* (mode 2's clock ticks) */
+            for (m = 0; m < 8u && sent[m] != midi_in_q[w0 % MQ]; m++)
+                ;
+            sl_wrong += m == 8u;
+            sl_lost--;
+        }
+        sl_lost++;
+        mi_r = mi_w;
+        if (every && i % every == 0) {
+            m = mode == 4u ? 1u + (r >> 12) % 3u : mode;
+            sl_faults++;
+            if (m == 1u)
+                cnt++;
+            else if (m == 2u)
+                cnt = (uint32_t)-1;                     /* (the next count is one short) */
+            else if (m == 3u)
+                dma_at = 0;
+            if (cnt == (uint32_t)-1) {
+                um_ring[dma_at] = 0xF8;                 /* a clock tick, not counted */
+                dma_at = (dma_at + 1u) & 127u;
+                cnt = 0;
+            }
+        }
+    }
+    printf("      mode %u%s: %u faults, %u put right, %u wrong messages, %d lost\n", mode, running ? ", running status" : "",
+           sl_faults, midi_slip_n, sl_wrong, (int)sl_lost);
+}
+static int test_slips(void)
+{
+    uint32_t run, m, bad_clean = 0, bad_fix = 0, bad_other = 0;
+    for (run = 0; run < 2u; run++) {
+        slips(0, run, 0, 7u + run);
+        bad_clean += sl_wrong || sl_lost || midi_slip_n;
+        for (m = 1; m <= 4u; m++) {
+            slips(m, run, 97, 11u * m + run);
+            bad_fix += !midi_slip_n || sl_wrong > sl_faults / 20u || (int32_t)sl_lost > (int32_t)(m < 3u ? 0u : sl_faults * 16u);
+        }
+        slips(5, run, 0, 3u + run);
+        bad_other += sl_wrong || sl_lost;
+    }
+    return check("uart: clean: every message, no slip counted", !bad_clean) +
+           check("uart: out of step: put right, next to nothing misread", !bad_fix) +
+           check("uart: a ring filled another way: as by count", !bad_other);
+}
+
 int main(void)
 {
     static const uint8_t in[] = {
@@ -149,6 +232,7 @@ int main(void)
         bad += (uint32_t)check("uart: channels 1, 2, 3, 10, 16 -> USB-MIDI packets", ok);
     }
     bad += (uint32_t)test_usb_sysex();
+    bad += (uint32_t)test_slips();
     printf("%s\n", bad ? "MIDI PARSER TEST FAILED" : "midi parser test passed");
     return (int)bad;
 }

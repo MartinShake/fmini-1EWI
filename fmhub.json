@@ -1,6 +1,6 @@
 {
-  "displayname": "fmini-1EWI",
-  "what": "Play the FM-1 from an EWI or other wind controller. Breath moves volume and filter together, with a breath curve saved in each patch. Hold drone chords under your melody, mix the two, and transpose quickly. A beta fork of FMini-1, with its Minimoog-style sound, effects and sequencer.",
+  "displayname": "WIND-D",
+  "what": "Play the FM-1 from an EWI or other wind controller. Breath moves volume and filter together, with a breath curve saved in each patch. Hold drone chords under your melody, mix the two, and transpose quickly. Star your favourite patches, and swap one wind controller between two FM-1s. A beta fork of FMini-1, with its Minimoog-style sound, effects and sequencer.",
   "author": "MartinShake",
   "kinds": ["synth"],
   "play": "https://martinshake.github.io/fmini-1EWI/",

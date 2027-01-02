@@ -191,6 +191,7 @@ static uint32_t midi_in_ms[MQ];
 static uint8_t midi_in_source[MQ];                    /* 1 USB, 2 TRS */
 static volatile uint32_t fm1_ms;                    /* also declared by core.h; parser-only host tests */
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
+static volatile uint32_t midi_slip_n;                   /* times midi_uart.c put its place in the ring right (the MONITOR shows it) */
 static volatile uint8_t midi_in_overflow;               /* audio ISR discards a broken stream and releases notes */
 
 #define MON_N 25u                                   /* the MIDI monitor (fmini_app.c): the last 25 messages in, USB and TRS */

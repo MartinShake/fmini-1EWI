@@ -1721,6 +1721,12 @@ static void events_block(uint32_t n)
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = (pkt >> 24) & 0x7Fu;
         uint32_t source = midi_in_source[at] ? midi_in_source[at] : 1u, ms = midi_in_ms[at];
         mi_r++;
+#if FELUCCA_FMINI_ONLY
+        if (nm_on && status < 0xF8u && nm_shut(st, ch, d1, d2))
+            continue;
+        if (source == 2u)
+            jk_note(st, ch, d1, d2);
+#endif
         if (status >= 0xF8u) {
             if (clock_mode == source) {
                 if (status == 0xF8u)
@@ -1734,6 +1740,9 @@ static void events_block(uint32_t n)
 #endif
             midi_event(st, ch, d1, d2);
     }
+#if FELUCCA_FMINI_ONLY
+    jk_net(n);
+#endif
     if (clock_mode) {
         seq_n = 0;
         if (song.playing) {

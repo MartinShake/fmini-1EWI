@@ -81,11 +81,25 @@ int main(int argc, char **argv)
     apply_preset_to(TSEL, 6); TSEL->p[P_E7] = 6; fframes(4000);
     fm_breath_curve = 5; TSEL->p[P_AMODE] = 0;
     fpress(B_HOME); say("a tap on HOME: no MONITOR", !fa_mo && fa_page == FA_HOME_PAGE);
-    fpress(B_LFO); fhold(B_HOME); say("HOME held: the MONITOR", fa_mo == 1);
+    fpress(B_LFO); fhold(B_HOME); say("HOME held: no MONITOR", !fa_mo);
+    fpress(B_LFO); fhold(B_EDIT); say("EDIT held: the MONITOR, over the page it was on", fa_mo == 1 && fa_page == 0u);
     look(); if (dir) dump(dir, 0);
     say("no breath yet", !fa_mo_v.on && !shown());
     fpress(B_HOME); say("a tap closes it: the first screen", !fa_mo && fa_page == FA_HOME_PAGE);
-    fhold(B_HOME);
+    fpress(B_SCL); i = fa_page; fhold(B_EDIT); fpress(B_EDIT); say("a tap on EDIT closes it: the page it was on", !fa_mo && fa_page == i && !fa_gl);
+    /* EDIT's tap, as it is let go */
+    fpress(B_LFO); fpress(B_EDIT); say("a tap on EDIT: FILT", fa_page == 3u && !fa_mo && !fa_gl);
+    fpress(B_EDIT); say(".. again: PRESET SETTINGS", fa_gl == 7u && !fa_mo); fpress(B_EDIT); say(".. again: closed", !fa_gl);
+    fpress(B_LFO); fm1_in.buttons |= 1u << panel.btn[B_EDIT]; host_pressed |= 1u << panel.btn[B_EDIT]; for (k = 0; k < 20u; k++) fframe();
+    say("EDIT down: nothing yet", fa_page == 0u && !fa_mo); fpress(B_ENV);
+    for (k = 0; k < 60u; k++) fframe();
+    say(".. another button meanwhile: that one, no MONITOR", !fa_mo && fa_page >= 4u && fa_page <= 5u);
+    fm1_in.buttons &= ~(1u << panel.btn[B_EDIT]); fframe(); fframe(); say(".. and EDIT let go does nothing", !fa_mo && fa_page >= 4u && fa_page <= 5u);
+    fpress(B_EDIT); fpress(B_EDIT); fhold(B_EDIT); say("held over PRESET SETTINGS: they close, the MONITOR", fa_mo && !fa_gl); fpress(B_EDIT);
+    fa_ar = 1; fa_tp = 1; fa_tp_n = 0; fm1_in.buttons |= 1u << panel.btn[B_EDIT]; host_pressed |= 1u << panel.btn[B_EDIT]; fframe();
+    say("TAP TEMPO: EDIT taps as it goes down", fa_tp == 1u && fa_tp_n == 1u); for (k = 0; k < 60u; k++) fframe(); fm1_in.buttons &= ~(1u << panel.btn[B_EDIT]); fframe(); fframe();
+    say(".. held there: no MONITOR", !fa_mo && fa_tp == 1u); fa_tp = 0; fa_ar = 0;
+    fpress(B_HOME); fhold(B_EDIT);
     midi(0xB0, 2, 78); midi(0x90, 72, 100); look();
     say("CC2 and the note as they came", fa_mo_was.on && fa_mo_was.cc == 78 && shown() == 73);
     if (dir) { ui.force = 1; fa_draw(); dump(dir, 1); }
@@ -105,9 +119,9 @@ int main(int argc, char **argv)
     fpress(B_OCTDN); say(".. a semitone", glo_transpose == -1);
     look(); if (dir) dump(dir, 4);
     fpress(B_HOME); say("HOME: back to the MONITOR", fa_mo && !fa_ar);
-    fhold(B_OCTUP); fhold(B_HOME); say("HOME held there: still only that", fa_mo && !fa_ar);
+    fhold(B_OCTUP); fpress(B_EDIT); say("EDIT too", fa_mo && !fa_ar);
     glo_transpose = 0;
-    fpress(B_EDIT); say("EDIT: PRESET SETTINGS over it", fa_mo && fa_gl == 7u); fpress(B_EDIT); say(".. and back", fa_mo && !fa_gl);
+    fpress(B_GLO); fhold(B_EDIT); say("GLO, EDIT held: closed once, the MONITOR stays", fa_mo && !fa_gl);
     fpress(B_GLO); fpress(B_HOME); say("GLO, HOME: back", fa_mo && !fa_gl);
     /* a drone */
     fhold(B_ARP); say("ARP held: a drone, the MONITOR stays", fa_mo && TSEL->p[P_AHOLD]);
@@ -129,7 +143,7 @@ int main(int argc, char **argv)
     say(".. then not lit", !fa_mo_was.lit && same_as_whole());
     fturn(EN_K1, -30); say("no further than -10", fm_breath_curve == -10); fturn(EN_K1, 60); say(".. and +10", fm_breath_curve == 10);
     { uint32_t g = fa_sig_prev; fturn(EN_K1, -2); look(); say("turning it sends the curve's box alone", g == fa_sig_prev && fa_mo_was.curve == 8 && same_as_whole()); }
-    fpress(B_EDIT); fturn(EN_ALGO, 0); fpress(B_EDIT); look(); say("PRESET SETTINGS over it and back: the same curve", fa_mo && fm_breath_curve == 8 && same_as_whole());
+    fpress(B_EDIT); fhold(B_EDIT); look(); say("closed and opened: the same curve", fa_mo && fm_breath_curve == 8 && same_as_whole());
     fturn(EN_PRESET, 1); look(); say("PRESETS: the next patch, the MONITOR stays", fa_mo && fa_cur_slot() == 7u);
     if (dir) dump(dir, 6);
     /* breath, notes and bends at random: the parts = a whole draw */

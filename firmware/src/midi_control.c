@@ -476,3 +476,62 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         mpc_io[trk_index(midi_track(ch))] = (uint16_t)(0x80u | d1 | (bank > 255u ? 255u : bank) << 8);
     }
 }
+
+#if FELUCCA_FMINI_ONLY
+/* NO MIDI IN (LFO held; two FM-1s on one EWI): nothing that comes in is heard but the clock, whatever the input. The note that
+ * is down ends as it would, its breath, bend, wheel and pedal with it; then only what goes back to rest, so nothing is left
+ * half way. The drones, the sequence, the arpeggiator and the panel's keys play on. Never saved: open at power-on.
+ * 1: not to be heard. Audio ISR */
+static volatile uint8_t nm_on;
+static int __attribute__((noinline)) nm_shut(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    const midi_channel_t *c = midi_channel(ch);
+    uint32_t i;
+    if (st == 0x90u && d2)
+        return 1;
+    if (st == 0x80u || st == 0x90u)
+        return !midi_notes[ch][d1];
+    if (st != 0xE0u && st != 0xD0u &&
+        !(st == 0xB0u && (d1 == BR_CC || d1 == 1u || d1 == 11u || d1 == 64u || d1 == 120u || d1 == 121u || d1 == 123u)))
+        return 1;                                        /* the MIDI CC map, the drone's controls, Program Change */
+    for (i = 0; i < 128u; i++)
+        if (midi_notes[ch][i])
+            return 0;
+    if (st == 0xE0u)
+        return !c->bend || (d1 | d2 << 7) != 8192u;
+    if (st == 0xD0u)
+        return d1 != 0u;
+    return d2 || !(d1 == BR_CC ? br_raw : d1 == 1u ? c->wheel : d1 == 64u ? c->pedal : 0);
+}
+/* The MIDI IN jack's safety net: a wind controller whose note-off was lost leaves a note down with no breath. Half a second of
+ * that and the jack's notes are let go, as if their note-offs had come. Asleep until the first breath (br_on), so a keyboard
+ * alone never meets it; the panel's keys, a drone and USB's notes are not its business. After LOOP-D's lp_net. Audio ISR */
+#define JK_NET (44100u / 2u)                             /* samples: 0.5 s */
+static uint8_t jk_down[128];                             /* the channel + 1 of the jack's note-on with no note-off yet */
+static uint32_t jk_still;                                /* samples since the breath ended or a note came */
+static void jk_note(uint32_t st, uint32_t ch, uint32_t note, uint32_t vel)
+{
+    if (st == 0x90u && vel) {
+        jk_down[note] = (uint8_t)(ch + 1u);
+        jk_still = 0;
+    } else if ((st == 0x90u || st == 0x80u) && jk_down[note] == ch + 1u)
+        jk_down[note] = 0;
+}
+static void __attribute__((noinline)) jk_net(uint32_t n)
+{
+    uint32_t i;
+    if (!br_on || br_raw) {
+        jk_still = 0;
+        return;
+    }
+    if (jk_still >= JK_NET)                              /* done for this rest */
+        return;
+    jk_still += n;
+    if (jk_still >= JK_NET)
+        for (i = 0; i < 128u; i++)
+            if (jk_down[i]) {
+                midi_event(0x80u, jk_down[i] - 1u, i, 0);
+                jk_down[i] = 0;
+            }
+}
+#endif

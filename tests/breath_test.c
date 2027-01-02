@@ -104,6 +104,29 @@ static double level_at(uint32_t cc, double *br)
 }
 
 #ifndef BREATH_TEST_NO_MAIN                            /* (drone_test.c uses the helpers above) */
+/* the MIDI IN jack's safety net (midi_control.c jk_net): a lost note-off is let go after 0.5 s without breath, nothing else is */
+static void in_(uint32_t src, uint32_t st, uint32_t d1, uint32_t d2) { midi_enqueue(st >> 4 | st << 8 | d1 << 16 | d2 << 24, src); }
+static int down(uint32_t n) { return midi_notes[0][n] != 0; }
+static void start(void) { fresh(0); memset(jk_down, 0, sizeof jk_down); jk_still = 0; }
+static void jack_net(void)
+{
+    uint32_t i;
+    start(); in_(2, 0xB0, 2, 90); in_(2, 0x90, 60, 100); run_(0, SEC(1)); check("a blown note stays", down(60));
+    in_(2, 0xB0, 2, 0); run_(0, SEC(.4)); check("its note-off lost: still down at 0.4 s", down(60));
+    run_(0, SEC(.2)); check(".. let go by 0.6 s", !down(60) && !midi_owners[0]);
+    in_(2, 0xB0, 2, 100); run_(Y, SEC(3)); check(".. and breath alone brings nothing back", rms(Y, SEC(2), SEC(3)) < 20);
+    in_(2, 0x90, 62, 100); run_(Y, SEC(1)); check("the next note plays", down(62) && rms(Y, SEC(.5), SEC(1)) > 100);
+    in_(2, 0x80, 62, 0); in_(2, 0xB0, 2, 0); run_(0, SEC(1)); check("an ordinary end: nothing left", !midi_owners[0]);
+    start(); in_(2, 0xB0, 2, 90); in_(2, 0x90, 60, 100); in_(2, 0xB0, 2, 0); run_(0, SEC(.3)); in_(2, 0xB0, 2, 80); run_(0, SEC(2)); check("breath back after 0.3 s: the note stays", down(60));
+    for (i = 0; i < 20; i++) { in_(2, 0xB0, 2, 0); run_(0, SEC(.2)); in_(2, 0xB0, 2, 50); run_(0, SEC(.05)); } check("tongued 20 times: it stays", down(60));
+    start(); in_(2, 0xB0, 2, 90); in_(2, 0xB0, 2, 0); run_(0, SEC(.45)); in_(2, 0x90, 60, 100); run_(0, SEC(.3)); check("a note just before its breath has its own 0.5 s", down(60));
+    start(); in_(2, 0x90, 60, 100); in_(2, 0x90, 64, 100); run_(0, SEC(3)); check("a keyboard alone (no breath ever): notes stay", down(60) && down(64));
+    start(); in_(2, 0xB0, 2, 90); in_(2, 0xB0, 2, 0); in_(1, 0x90, 60, 100); run_(0, SEC(3)); check("USB's notes are left alone", down(60));
+    start(); in_(2, 0xB0, 2, 90); fm1_in.notes = 1u << 5; run_(0, SEC(.2)); in_(2, 0x90, 60, 100); in_(2, 0xB0, 2, 0); run_(Y, SEC(1));
+    check("a panel key held sounds on, the jack's note goes", !down(60) && (kb_prev & 1u << 5) && rms(Y, SEC(.8), SEC(1)) > 100); fm1_in.notes = 0; run_(0, SEC(.1));
+    start(); in_(2, 0xB0, 2, 90); for (i = 0; i < 128; i += 9) in_(2, 0x90, i, 100); run_(0, SEC(.2)); in_(2, 0xB0, 2, 0); run_(0, SEC(1)); check("many lost at once: all go", !midi_owners[0]);
+    start(); in_(2, 0xB0, 2, 90); in_(2, 0xB0, 64, 127); in_(2, 0x90, 60, 100); run_(0, SEC(.2)); in_(2, 0xB0, 2, 0); run_(0, SEC(1)); in_(2, 0xB0, 64, 0); run_(0, SEC(.1)); check("with the pedal down: goes when it comes up", !down(60));
+}
 int main(int argc, char **argv)
 {
     uint32_t i, k, same = 1, silent = 1, params = 1, heard = 0;
@@ -248,6 +271,7 @@ int main(int argc, char **argv)
         snprintf(path, sizeof path, "%s/breath_demo.wav", argv[1]);
         if ((f = fopen(path, "wb"))) { wav_hdr(f, n); for (i = 0; i < n; i++) { int32_t s = (int32_t)(Y[i] / pk * 24000); wav_put(f, s, s); } fclose(f); }
     }
+    jack_net();
     printf("breath: %s\n", bad ? "FAILED" : "all passed");
     return bad != 0;
 }

@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="assets/readme/banner-ewi.png" alt="FMini_1EWI by Martin, with an EWI USB wind controller and the FMini-1 by Ruppert synthesizer" width="100%">
+  <img src="assets/readme/banner-wind-d.png" alt="WIND-D by Martin, with an EWI USB wind controller and the FMini-1 by Ruppert synthesizer" width="100%">
 </p>
 
-**fmini-1EWI turns the M-VAVE FM-1 into a Minimoog-style wind synth.** It adds breath control, playable drones, a sequence you can play over and quick transpose to the FMini-1 firmware, for the Akai EWI USB and other wind controllers. **EWI.0.9 is a beta release.**
+**WIND-D turns the M-VAVE FM-1 into a Minimoog-style wind synth.** It adds breath control, playable drones, a sequence you can play over, favourites and quick transpose to the FMini-1 firmware, for the Akai EWI USB and other wind controllers. **WIND-D 0.9.8 is a beta release.**
 
 <p align="center">
-  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download EWI.0.9 (beta)</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
+  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download WIND-D 0.9.8 (beta)</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
 </p>
 
-<p align="center"><b>Latest update: 30 December 2026.</b> EWI.0.9 adds the <a href="#sequencer-mixer">sequencer mixer</a> and a breath curve knob on the <a href="#monitor-screen">Monitor</a>.</p>
+<p align="center"><b>Latest update: 2 January 2027.</b> WIND-D 0.9.8 has <a href="#favourites">favourites</a>, <a href="#swap-between-two-fm-1s">NO MIDI IN</a> for swapping between two FM-1s, and screens that are easier to read.</p>
 
 > [!WARNING]
 > **This is beta firmware.** Back up your FM-1 before you install it: see [Install](#install).
@@ -21,30 +21,32 @@ This is an unofficial version of [FMini-1](https://github.com/ruppert/fmini-1) 2
 - **Drones:** hold a chord on the FM-1's keys and play a melody over it, like bagpipes.
 - **Drone mixer:** balance the drone against your playing with the knobs, or with a slider on your MIDI controller.
 - **Sequencer mixer:** play over a looping sequence, balance the two, and transpose the sequence from its next loop.
+- **Favourites:** star the patches you use, and turn through only those.
+- **Two FM-1s, one wind controller:** stop one listening while its drone or sequence carries on, and play the other.
 - **Quick transpose:** change key in a few taps, without opening a menu.
 - **Monitor screen:** see your breath, note, pitch and patch name while you play, and adjust the breath curve with one knob.
 
 Everything else in FMini-1 is still there, including its patches, effects, arpeggiator and sequencer.
 
 <p align="center">
-  <img src="assets/readme/screens.png" alt="Six screens of EWI.0.9: the opening screen, the sequencer mixer, transpose, the Monitor, the drone mixer and breath control" width="100%">
+  <img src="assets/readme/screens.png" alt="Six screens of WIND-D: the opening screen, the Monitor, the drone mixer, the sequencer mixer, NO MIDI IN and favourites" width="100%">
 </p>
 
 ## Install
 
 <p>
-  <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen: WIND SYNTH EDITION v2.6.8 EWI.0.9" width="34%">
+  <img src="assets/readme/screen-wind-splash.png" alt="The start-up screen: WIND-D, WIND SYNTH EDITION, WIND-D 0.9.8 based on FMini-1 v2.6.8" width="34%">
 </p>
 
 You can [try it in your browser](https://martinshake.github.io/fmini-1EWI/) first, without touching your FM-1. Use Chrome or Edge, and allow MIDI when asked. Keep only one synth page open at a time.
 
 > [!WARNING]
-> **You install this at your own risk; there is no warranty.** EWI.0.9 has been tested on a real FM-1 with no firmware faults found, but it is still a beta and may have faults. Make a full backup first, and make sure you know how to restore it.
+> **You install this at your own risk; there is no warranty.** Breath control, drones, the mixers and the Monitor have been tested on a real FM-1 with no firmware faults found. Favourites and NO MIDI IN are newer and have had less testing. It is a beta and may have faults. Make a full backup first, and make sure you know how to restore it.
 
 1. Make a full backup of your FM-1.
-2. Open the [download page](https://github.com/MartinShake/fmini-1EWI/releases/latest). Under Assets, choose `fmini-1-fm1-2.6.8-ewi.0.9.fwsc`.
+2. Open the [download page](https://github.com/MartinShake/fmini-1EWI/releases/latest). Under Assets, choose `WIND-D-0.9.8.fwsc`.
 3. Install the file with a tool that takes `.fwsc` packages, such as M-Flasher. The original project's web installer won't install this version.
-4. Check that the start-up screen says `WIND SYNTH EDITION v2.6.8 EWI.0.9`.
+4. Check that the start-up screen says `WIND-D 0.9.8`.
 
 It is for the FM-1 only, including newer ones with the UC25HQ80 flash chip. There is no SMK-37 version.
 
@@ -117,7 +119,7 @@ With drones on, tap **ARP** to open the mixer, and tap it again to close and sav
 
 <p>
   <img src="assets/readme/screen-seq-mixer.png" alt="SEQ MIXER: LEAD 100%, SEQ 35%, TEMPO 120 BPM, TRANSPOSE 0" width="34%">
-  <img src="assets/readme/screen-seq-transpose.png" alt="SEQ MIXER with TRANSPOSE waiting at NEXT +5" width="34%">
+  <img src="assets/readme/screen-seq-transpose.png" alt="SEQ MIXER with TRANSPOSE at +5, waiting for the next loop" width="34%">
 </p>
 
 Record a sequence, then play your wind controller over it:
@@ -133,11 +135,37 @@ Record a sequence, then play your wind controller over it:
 | KNOB 3 | TEMPO | How fast it plays |
 | KNOB 4 | TRANSPOSE | Moves the sequence only, up to 12 semitones either way |
 
-**TRANSPOSE waits for the loop.** The screen shows **NEXT +5**, for example, and the sequence changes key when it next starts from the top. It goes back to 0 when you change patch or record a new sequence.
+**TRANSPOSE waits for the loop.** The screen shows **NEXT** under the number, and the sequence changes key when it next starts from the top. It goes back to 0 when you change patch or record a new sequence.
 
 The mix starts with the lead at 100% and the sequence at 35%. The sequence has its own voices, so your long notes carry on over it, even in MONO patches. Breath and pitch bend leave it alone. Your playing and the sequence share the same patch.
 
 Press **PLAY** to stop. Recording again replaces the old sequence.
+
+### Favourites
+
+<p>
+  <img src="assets/readme/screen-favourites.png" alt="The FILTER page with a yellow star in the top left corner" width="34%">
+</p>
+
+1. Choose a patch, then hold **SAVE** for about a second. The screen shows ADDED TO FAVOURITES. Do the same again to remove it.
+2. Hold **FX** for about a second. A **star** appears in the top left corner, and **PRESETS** now goes through only your favourites.
+3. Hold **FX** again to go back to all the patches.
+
+Your favourites are remembered when you switch off. Stop all notes and wait a few seconds first, so that they save.
+
+### Swap between two FM-1s
+
+<p>
+  <img src="assets/readme/screen-no-midi-in.png" alt="The message NO MIDI IN, HOLD LFO TO PLAY AGAIN, in a red frame" width="34%">
+</p>
+
+If one wind controller feeds two FM-1s, each can stop listening while you play the other:
+
+1. Hold **LFO** for about half a second. The screen shows **NO MIDI IN** and the **LFO** light flashes.
+2. Play the other FM-1. The drone, sequence or arpeggiator on this one carries on, and its own keys still play.
+3. Hold **LFO** again to play this one with your wind controller.
+
+A note that is sounding when you switch ends normally. While NO MIDI IN is on, everything arriving by MIDI is ignored except the clock. The FM-1 always listens again after you switch it off and on.
 
 ### Quick transpose
 
@@ -149,7 +177,7 @@ Press **PLAY** to stop. Recording again replaces the old sequence.
 2. Tap **OCT-** or **OCT+** to move a semitone at a time, up to 12 either way.
 3. Press **HOME**.
 
-It moves everything, including your wind controller. Set it before you play, because a change stops any notes and drones. **It is remembered when you switch off:** a box such as **TR -2** shows in the top left corner whenever it isn't 0. Before switching off, stop all notes and wait a few seconds so that it saves.
+It moves everything, including your wind controller. Set it before you play, because a change stops any notes and drones. **It is remembered when you switch off:** an orange box such as **-2** shows in the top left corner whenever it isn't 0. Before switching off, stop all notes and wait a few seconds so that it saves.
 
 ### Monitor screen
 
@@ -157,17 +185,18 @@ It moves everything, including your wind controller. Set it before you play, bec
   <img src="assets/readme/screen-monitor.png" alt="The MONITOR: patch 006 CS-80 BRASS, TR -2, the breath curve with a white dot, CC2 78, CURVE +5, NOTE B flat 4 and the pitch line" width="34%">
 </p>
 
-Hold **HOME** for half a second to open it. It stays open while you play. Tap **HOME** to close it.
+Hold **EDIT** for half a second to open it. It stays open while you play. Tap **EDIT** to close it.
 
 - **The curve** is the patch's breath curve. The white dot moves along it as you blow, and a small white mark stays at your hardest breath for about two seconds.
 - **CC2** is your breath, from 0 to 127.
 - **NOTE** is the note you hear, after any transpose. It shows your melody, not the drone or the sequence.
 - **The line at the bottom** shows how far you are bending the note, flat (b) or sharp (#).
 - An orange box such as **TR -2** appears when transpose isn't 0.
+- **SLIPS** counts how often the FM-1 has had to put right a reading error on its MIDI jack since you switched it on. It is normally 0.
 
 **KNOB 1 changes the breath curve while you play.** Turn it right to need less breath, or left to blow harder. Save the patch to keep the new curve; otherwise the saved one comes back when you change patch.
 
-**KNOB 2, KNOB 3 and KNOB 4 are locked while the Monitor is open**, so you can't change your sound by knocking one by accident. **SELECT** and **ALGORITHM** are locked too. **PRESETS** still changes the patch and **MASTER** still sets the volume. To use the other knobs, tap **HOME** first.
+**KNOB 2, KNOB 3 and KNOB 4 are locked while the Monitor is open**, so you can't change your sound by knocking one by accident. **SELECT** and **ALGORITHM** are locked too. **PRESETS** still changes the patch and **MASTER** still sets the volume. To use the other knobs, tap **EDIT** first.
 
 Transpose and the two mixers open over the Monitor, and closing them brings you back to it. While a mixer is open, all four knobs work the mixer.
 
@@ -233,13 +262,15 @@ The [MIDI map](docs/fmini-1EWI-midi-map.pdf) lists all 58 controls you can map, 
 ## Help
 
 <p>
-  <img src="assets/readme/screen-tr-box.png" alt="The FILTER page with the orange TR -2 box in the top left corner" width="34%">
+  <img src="assets/readme/screen-tr-box.png" alt="The FILTER page with the orange -2 box in the top left corner" width="34%">
 </p>
 
-- **Out of tune with other players?** Look for a **TR** box in the top left corner. Hold **OCT-** or **OCT+**, tap until the screen shows **0**, then press **HOME**.
+- **Out of tune with other players?** Look for an orange box with a number, such as **-2**, in the top left corner. Hold **OCT-** or **OCT+**, tap until the screen shows **0**, then press **HOME**.
 - **MIDI notes are silent?** If your wind controller was unplugged while you weren't blowing, the FM-1 is still waiting for breath. Restart it.
 - **NO BREATH YET on the Monitor?** The FM-1 hasn't received any breath. Blow, then check that your wind controller sends CC2.
-- **Extra, stuck or quiet stray notes?** Check your USB MIDI host box. On a CME H4MIDI WC, hold its button for more than 5 seconds with the power on, then let go. This returns the box to its factory settings, so any of your own settings on it are lost.
+- **Your wind controller does nothing and the LFO light flashes?** NO MIDI IN is on. Hold **LFO** to play again.
+- **PRESETS skips patches?** A star in the top left corner means it goes through only your favourites. Hold **FX** for all of them.
+- **Extra, stuck or quiet stray notes?** If a note from the MIDI jack gets stuck, WIND-D lets it go after half a second without breath. If it keeps happening, check your USB MIDI host box. On a CME H4MIDI WC, hold its button for more than 5 seconds with the power on, then let go. This returns the box to its factory settings, so any of your own settings on it are lost.
 - **The drone faded away?** Some patches fade by themselves, such as MINI LEAD (000). Try patch 006.
 - **The drone stopped?** Loading another patch or changing the transpose stops it.
 - **The arpeggiator won't turn on?** Drones are on. Hold **ARP** to stop them first.
