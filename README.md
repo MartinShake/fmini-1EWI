@@ -5,7 +5,7 @@
 **WIND-D turns the M-VAVE FM-1 into a Minimoog-style wind synth.** Play it with an Akai EWI USB or another wind controller: your breath shapes the sound, over drones and sequences you set going on the FM-1. It is an unofficial version of [FMini-1](https://github.com/ruppert/fmini-1) 2.6.8 by Guilherme Ruppert.
 
 <p align="center">
-  <a href="https://martinshake.github.io/fmini-1EWI/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/fmini-1EWI/releases/latest"><b>⬇ Download</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
+  <a href="https://martinshake.github.io/WIND-D/"><b>🎹 Try it in your browser</b></a> · <a href="https://github.com/MartinShake/WIND-D/releases/latest"><b>⬇ Download</b></a> · <a href="docs/fmini-1EWI-user-guide.pdf"><b>📖 User guide (PDF)</b></a> · <a href="docs/fmini-1EWI-midi-map.pdf"><b>📄 MIDI map (PDF)</b></a>
 </p>
 
 <p align="center"><b>WIND-D 0.9.8 (beta)</b> · Latest update: 2 January 2027</p>
@@ -34,7 +34,7 @@ Hold means press for about half a second, or a little longer for **SAVE** and **
 > **This is beta firmware, with no warranty: you install it at your own risk.** Make a full backup of your FM-1 first, and make sure you know how to restore it.
 
 1. Make a full backup of your FM-1.
-2. Download `WIND-D-0.9.8.fwsc` from the [download page](https://github.com/MartinShake/fmini-1EWI/releases/latest).
+2. Download `WIND-D-0.9.8.fwsc` from the [download page](https://github.com/MartinShake/WIND-D/releases/latest).
 3. Install it with a tool that takes `.fwsc` packages, such as M-Flasher. The original project's web installer won't install this version.
 4. Check that the start-up screen says `WIND-D 0.9.8`.
 
@@ -169,7 +169,7 @@ You can work the drone mixer from a MIDI controller: **CC102** LEAD, **CC103** D
 | The arpeggiator won't turn on | Drones are on. Hold **ARP** to stop them. |
 | Extra, stuck or stray notes | Check your USB MIDI host box. To reset a CME H4MIDI WC, hold its button for more than 5 seconds with the power on. This erases your own settings on it. |
 
-Found a fault? [Open an issue](https://github.com/MartinShake/fmini-1EWI/issues) here, not with FMini-1's author. Questions and ideas are welcome in [Discussions](https://github.com/MartinShake/fmini-1EWI/discussions).
+Found a fault? [Open an issue](https://github.com/MartinShake/WIND-D/issues) here, not with FMini-1's author. Questions and ideas are welcome in [Discussions](https://github.com/MartinShake/WIND-D/discussions).
 
 ## Credits
 
